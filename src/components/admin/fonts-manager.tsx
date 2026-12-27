@@ -8,6 +8,7 @@ import { Switch } from "./switch";
 import { googleFontsUrl, uploadedFontFaces } from "@/lib/font-css";
 import { addGoogleFont, deleteFont, moveFont, updateFont, uploadFont } from "@/lib/library-actions";
 import type { ActionResult } from "@/lib/template-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Font = {
   id: string;
@@ -110,7 +111,10 @@ export function FontsManager({ fonts, groups }: { fonts: Font[]; groups: string[
                 <button
                   type="button"
                   aria-label={`Padam ${f.label}`}
-                  onClick={() => window.confirm(`Padam font "${f.label}"?`) && run(() => deleteFont(f.id))}
+                  onClick={async () => {
+                    if (await confirmDialog({ title: `Padam font "${f.label}"?`, message: "Teks yang menggunakan font ini akan guna font lalai.", confirmLabel: "Padam", danger: true }))
+                      run(() => deleteFont(f.id));
+                  }}
                   className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600"
                 >
                   <Trash2 className="size-4" />

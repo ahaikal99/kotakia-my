@@ -14,6 +14,7 @@ import {
   updateAdmin,
 } from "@/lib/admin-users-actions";
 import type { ActionResult } from "@/lib/template-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Admin = {
   id: string;
@@ -97,14 +98,16 @@ export function AdminsManager({ admins }: { admins: Admin[] }) {
                   a.isSelf ? "Semua peranti lain telah dilog keluar." : `${a.name} telah dilog keluar dari semua peranti.`,
                 )
               }
-              onToggle={() => {
-                const msg = a.isActive
-                  ? `Nyahaktifkan ${a.name}? Mereka akan dilog keluar serta-merta dan tidak boleh log masuk.`
-                  : `Aktifkan semula ${a.name}?`;
-                if (window.confirm(msg)) run(() => setAdminActive(a.id, !a.isActive));
+              onToggle={async () => {
+                const ok = await confirmDialog(
+                  a.isActive
+                    ? { title: `Nyahaktifkan ${a.name}?`, message: "Mereka akan dilog keluar serta-merta dan tidak boleh log masuk.", confirmLabel: "Nyahaktifkan", danger: true }
+                    : { title: `Aktifkan semula ${a.name}?`, confirmLabel: "Aktifkan" },
+                );
+                if (ok) run(() => setAdminActive(a.id, !a.isActive));
               }}
-              onDelete={() => {
-                if (window.confirm(`Padam akaun ${a.name} secara kekal? Tindakan ini tidak boleh dibatalkan.`))
+              onDelete={async () => {
+                if (await confirmDialog({ title: `Padam akaun ${a.name}?`, message: "Akaun dipadam secara kekal. Tindakan ini tidak boleh dibatalkan.", confirmLabel: "Padam", danger: true }))
                   run(() => deleteAdmin(a.id));
               }}
             />

@@ -6,6 +6,7 @@ import { Button } from "./card";
 import { ErrorNote, Field, inputCls } from "./modal";
 import { PasswordChecklist, PasswordInput } from "./password-input";
 import { changeMyPassword, revokeMyOtherSessions, revokeMySession, updateMyProfile } from "@/lib/admin-users-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 function Panel({ title, description, children, footer }: { title: string; description?: string; children: React.ReactNode; footer?: React.ReactNode }) {
   return (
@@ -168,7 +169,10 @@ export function SessionsList({ sessions }: { sessions: SessionRow[] }) {
           <Button
             variant="outline"
             disabled={pending}
-            onClick={() => window.confirm(`Log keluar ${others} peranti lain?`) && run(() => revokeMyOtherSessions())}
+            onClick={async () => {
+              if (await confirmDialog({ title: `Log keluar ${others} peranti lain?`, message: "Peranti ini kekal log masuk.", confirmLabel: "Log keluar", danger: true }))
+                run(() => revokeMyOtherSessions());
+            }}
           >
             <LogOut className="size-4" /> Log keluar semua peranti lain
           </Button>
@@ -191,9 +195,10 @@ export function SessionsList({ sessions }: { sessions: SessionRow[] }) {
             <Button
               variant="ghost"
               disabled={pending}
-              onClick={() =>
-                window.confirm(s.current ? "Log keluar dari peranti ini?" : `Log keluar ${s.device}?`) && run(() => revokeMySession(s.ref))
-              }
+              onClick={async () => {
+                if (await confirmDialog({ title: s.current ? "Log keluar dari peranti ini?" : `Log keluar ${s.device}?`, confirmLabel: "Log keluar", danger: true }))
+                  run(() => revokeMySession(s.ref));
+              }}
               className="text-red-600 hover:bg-red-50 hover:text-red-700"
             >
               Log keluar

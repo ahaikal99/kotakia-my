@@ -1,9 +1,10 @@
-import { cache, type FabricObject, Group, StaticCanvas, Textbox } from "fabric";
+import { cache, type FabricImage, type FabricObject, Group, StaticCanvas, Textbox } from "fabric";
 import { FIELD_RE } from "@/components/editor/constants";
 import "@/components/editor/fabric-utils"; // daftar customProperties
 import { parseAnim, type ObjAnim } from "@/lib/card-animation";
 import { parseButton, type ButtonAction } from "@/lib/card-button";
 import { isButton, layoutButton } from "@/components/editor/button";
+import { isGifImage } from "@/components/editor/gif";
 
 /** Kawasan butang yang boleh ditekan (% kanvas) */
 export type CardHotspot = { x: number; y: number; w: number; h: number; action: ButtonAction; url?: string; label: string };
@@ -21,6 +22,20 @@ export type CardLayer = {
   /** Saiz dalam piksel design (untuk jarak gerakan) */
   pw: number;
   ph: number;
+  /** GIF bergerak: dipaparkan sebagai <img> asal (x/y/w/h = kotak tanpa putaran) */
+  gif?: CardGif;
+};
+
+export type CardGif = {
+  rot: number;
+  flipX: boolean;
+  flipY: boolean;
+  opacity: number;
+  /** Kedudukan & saiz gambar penuh dalam % kotak (untuk crop) */
+  ix: number;
+  iy: number;
+  iw: number;
+  ih: number;
 };
 
 const toBlobUrl = (el: HTMLCanvasElement, type: string, q?: number) =>
@@ -46,10 +61,41 @@ async function load(json: object, W: number, H: number, values: Record<string, s
   return sc;
 }
 
+// GIF: kotak tanpa putaran berpusat pada objek; putaran, flip & crop dibuat dengan CSS
+function gifLayer(o: FabricImage, W: number, H: number, anim: ObjAnim | null): CardLayer | null {
+  const el = o.getElement() as HTMLImageElement;
+  const nw = el.naturalWidth || el.width, nh = el.naturalHeight || el.height;
+  const w = o.getScaledWidth(), h = o.getScaledHeight();
+  if (!nw || !nh || w <= 0 || h <= 0 || !o.width || !o.height) return null;
+  const c = o.getCenterPoint();
+  return {
+    url: o.getSrc(),
+    x: ((c.x - w / 2) / W) * 100,
+    y: ((c.y - h / 2) / H) * 100,
+    w: (w / W) * 100,
+    h: (h / H) * 100,
+    anim,
+    chars: 1,
+    pw: w,
+    ph: h,
+    gif: {
+      rot: o.angle ?? 0,
+      flipX: !!o.flipX,
+      flipY: !!o.flipY,
+      opacity: o.opacity ?? 1,
+      ix: (-Math.max(0, o.cropX ?? 0) / o.width) * 100,
+      iy: (-Math.max(0, o.cropY ?? 0) / o.height) * 100,
+      iw: (nw / o.width) * 100,
+      ih: (nh / o.height) * 100,
+    },
+  };
+}
+
 // Render design kepada lapisan untuk animasi:
 // - lapisan pertama: latar + objek statik sebelum objek beranimasi pertama (JPEG penuh)
 // - setiap objek beranimasi: satu lapisan PNG telus, dipotong ikut kotaknya
 // - objek statik berturutan selepas itu digabung dalam satu lapisan (kekalkan susunan z)
+// - GIF bergerak: lapisan <img> asal supaya pelayar memainkan animasinya
 export async function renderCardLayers(json: object, W: number, H: number, values: Record<string, string>, keepMissing: boolean) {
   const sc = await load(json, W, H, values, keepMissing);
   const objs = sc.getObjects();
@@ -67,13 +113,15 @@ export async function renderCardLayers(json: object, W: number, H: number, value
   sc.renderAll();
   const full = await toBlobUrl(sc.getElement(), "image/jpeg", 0.92);
 
-  type Run = { objs: FabricObject[]; anim: ObjAnim | null };
+  // Objek beranimasi & GIF bergerak masing-masing satu lapisan; objek statik berturutan digabung
+  type Run = { objs: FabricObject[]; anim: ObjAnim | null; gif?: boolean };
   const runs: Run[] = [{ objs: [], anim: null }];
   for (const o of objs) {
     const anim = o.visible === false ? null : parseAnim(o.get("anim"));
+    const gif = o.visible !== false && isGifImage(o);
     const last = runs[runs.length - 1];
-    if (!anim && !last.anim) last.objs.push(o);
-    else runs.push({ objs: [o], anim });
+    if (!anim && !gif && !last.anim && !last.gif) last.objs.push(o);
+    else runs.push({ objs: [o], anim, gif });
   }
 
   const PAD = 28; // ruang untuk bayang & lebar garisan
@@ -83,6 +131,11 @@ export async function renderCardLayers(json: object, W: number, H: number, value
     const run = runs[i];
     const first = i === 0;
     if (!first && run.objs.length === 0) continue;
+    if (run.gif) {
+      const layer = gifLayer(run.objs[0] as FabricImage, W, H, run.anim);
+      if (layer) layers.push(layer);
+      continue;
+    }
     const show = new Set(run.objs);
     objs.forEach((o) => (o.visible = show.has(o)));
     sc.backgroundColor = first ? bg.color : "";

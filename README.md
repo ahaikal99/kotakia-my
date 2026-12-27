@@ -143,3 +143,14 @@ Semua menu admin membaca terus dari database (`src/lib/admin-data.ts`, tindakan 
 Migrasi `0008` menambah `orders.admin_note`. Jalankan `npm run db:migrate`.
 
 > Subquery berkorelasi dalam Drizzle: gunakan `q(table.column)` dari `src/db/sql.ts` untuk lajur luar. Drizzle menggugurkan nama jadual pada pertanyaan tanpa join, jadi `"id"` akan tersalah rujuk jadual dalam.
+
+## GIF bergerak
+
+GIF yang dimuat naik (Aset & Gambar atau panel Gambar dalam editor) dimainkan dalam editor dan dalam kad tetamu.
+
+- **Editor**: frame dinyahkod dengan WebCodecs `ImageDecoder` dan dilukis ganti elemen gambar (`src/components/editor/gif.ts`). JSON design masih merujuk fail GIF asal. Pelayar tanpa `ImageDecoder` (Safari lama) memaparkan frame pertama sahaja, tetapi kad tetamu tidak terjejas.
+- **Kad tetamu**: setiap GIF menjadi lapisan `<img>` sendiri (`render.ts` → `AnimatedDesign`). Kedudukan, saiz, putaran, flip, kelegapan, crop dan animasi masuk/berulang dikekalkan. Penapis, bayang, garisan dan clip path tidak dikenakan pada GIF.
+- Thumbnail template dan pratonton landing guna frame pertama.
+- Saranan: GIF bawah 1–2 MB (had muat naik 5 MB) supaya kad cepat dibuka di telefon.
+
+> Alamat gambar dalam design disimpan relatif (`/api/files/...`), bukan `http://domain/...`. Ini dibuat oleh `toObject` Fabric yang di-patch dalam `fabric-utils.ts` dan `relativizeSrcs` semasa `saveTemplate`, jadi template boleh dipindah antara local, VPS dan domain lain.

@@ -9,6 +9,7 @@ import { Switch } from "./switch";
 import { deleteSong, setSongActive, updateSong } from "@/lib/song-actions";
 import { fmtDuration, fmtSize, SONG_ACCEPT, SONG_EXT, SONG_MAX_BYTES, titleFromFile } from "@/lib/song-format";
 import type { ActionResult } from "@/lib/template-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Song = {
   id: string;
@@ -128,8 +129,8 @@ export function SongsManager({ songs }: { songs: Song[] }) {
                     type="button"
                     aria-label={`Padam ${s.title}`}
                     disabled={pending}
-                    onClick={() => {
-                      if (!confirm(`Padam lagu “${s.title}”? Fail akan dibuang terus.`)) return;
+                    onClick={async () => {
+                      if (!(await confirmDialog({ title: `Padam lagu “${s.title}”?`, message: "Fail akan dibuang terus.", confirmLabel: "Padam", danger: true }))) return;
                       if (player.current === s.id) player.stop();
                       run(() => deleteSong(s.id));
                     }}

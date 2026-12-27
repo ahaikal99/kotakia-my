@@ -5,6 +5,7 @@ import { Check, Copy, Download, Eye, EyeOff, Search, Send, UserRound } from "luc
 import { Pill } from "@/components/admin/card";
 import { setWishStatus } from "@/lib/customer-actions";
 import { fmtDateTime } from "@/lib/format";
+import { promptDialog } from "@/components/ui/dialogs";
 
 const noop = () => () => {};
 const useOrigin = () => useSyncExternalStore(noop, () => location.origin, () => "");
@@ -20,7 +21,7 @@ function CopyButton({ text, label = "Salin" }: { text: string; label?: string })
           setDone(true);
           setTimeout(() => setDone(false), 1800);
         } catch {
-          window.prompt("Salin pautan ini:", text);
+          await promptDialog({ title: "Salin pautan ini", message: "Salinan automatik tidak disokong pelayar ini. Pilih dan salin pautan di bawah.", defaultValue: text, confirmLabel: "Siap", cancelLabel: "Tutup" });
         }
       }}
       className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm font-semibold transition hover:border-gold-300"

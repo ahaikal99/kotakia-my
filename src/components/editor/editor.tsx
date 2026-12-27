@@ -33,6 +33,8 @@ import type { StoredDesign } from "@/lib/templates";
 import { buildCoverJson, buildPageJson, renderThumb, type PagePreset } from "./page-presets";
 import { PageStrip, type PageMeta } from "./page-strip";
 import { isButton } from "./button";
+import { confirmDialog, promptDialog } from "@/components/ui/dialogs";
+import { playGifs } from "./gif";
 
 const SNAP = 12; // jarak (px design) untuk lekat ke garis tengah
 
@@ -296,6 +298,9 @@ export function Editor({
     const onFontsLoaded = () => remeasure(canvas);
     document.fonts.addEventListener("loadingdone", onFontsLoaded);
 
+    // GIF bergerak dimainkan terus di kanvas
+    const stopGifs = playGifs(canvas);
+
     (async () => {
       await loadFonts(fontsRef.current);
       if (disposed) return;
@@ -338,6 +343,7 @@ export function Editor({
     return () => {
       disposed = true;
       document.fonts.removeEventListener("loadingdone", onFontsLoaded);
+      stopGifs();
       canvasRef.current = null;
       setCanvas(null);
       canvas.dispose();
@@ -375,10 +381,14 @@ export function Editor({
   }, []);
 
   const loadStarter = useCallback(
-    (id: StarterId) => {
+    async (id: StarterId) => {
       const c = canvasRef.current;
       if (!c) return;
-      if (c.getObjects().length > 0 && !window.confirm("Gantikan design semasa dengan template ini?")) return;
+      if (
+        c.getObjects().length > 0 &&
+        !(await confirmDialog({ title: "Gantikan design semasa?", message: "Design pada halaman ini akan diganti dengan template permulaan. Anda boleh buat asal (undo) selepas itu.", confirmLabel: "Gantikan" }))
+      )
+        return;
       history.current.busy = true;
       buildStarter(c, id);
       remeasure(c);
@@ -482,7 +492,12 @@ export function Editor({
     async (id: string) => {
       const pg = pages.find((p) => p.id === id);
       if (!pg || pg.kind === "main") return;
-      if (!window.confirm(pg.kind === "cover" ? "Buang sampul? Kad akan guna sampul lalai." : `Padam halaman "${pg.name}"?`)) return;
+      const ok = await confirmDialog(
+        pg.kind === "cover"
+          ? { title: "Buang sampul?", message: "Kad akan guna sampul lalai.", confirmLabel: "Buang", danger: true }
+          : { title: `Padam halaman "${pg.name}"?`, message: "Semua elemen dalam halaman ini akan dibuang.", confirmLabel: "Padam", danger: true },
+      );
+      if (!ok) return;
       if (currentRef.current === id) await switchPage("main");
       pageJson.current.delete(id);
       pageHist.current.delete(id);
@@ -493,15 +508,17 @@ export function Editor({
     [pages, switchPage],
   );
 
-  const renamePage = useCallback((id: string) => {
-    setPages((ps) => {
-      const pg = ps.find((p) => p.id === id);
-      const n = pg && window.prompt("Nama halaman", pg.name)?.trim().slice(0, 40);
-      if (!n) return ps;
+  const renamePage = useCallback(
+    async (id: string) => {
+      const pg = pages.find((p) => p.id === id);
+      if (!pg) return;
+      const n = (await promptDialog({ title: "Tukar nama halaman", label: "Nama halaman", defaultValue: pg.name, maxLength: 40 }))?.slice(0, 40);
+      if (!n || n === pg.name) return;
       setDirty(true);
-      return ps.map((p) => (p.id === id ? { ...p, name: n } : p));
-    });
-  }, []);
+      setPages((ps) => ps.map((p) => (p.id === id ? { ...p, name: n } : p)));
+    },
+    [pages],
+  );
 
   const movePage = useCallback((id: string, dir: -1 | 1) => {
     setPages((ps) => {

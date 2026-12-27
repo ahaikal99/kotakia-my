@@ -50,8 +50,26 @@ export function AnimatedDesign({
             className={a ? "ca-in absolute" : "absolute"}
             style={{ left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, height: `${l.h}%`, ...vars }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={l.url} alt="" draggable={false} className={`block size-full select-none ${a && a.loop !== "none" ? "ca-loop" : ""}`} />
+            {l.gif ? (
+              <div
+                className="size-full"
+                style={{ transform: `rotate(${l.gif.rot}deg) scale(${l.gif.flipX ? -1 : 1}, ${l.gif.flipY ? -1 : 1})`, opacity: l.gif.opacity }}
+              >
+                <div className={`relative size-full overflow-hidden ${a && a.loop !== "none" ? "ca-loop" : ""}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={l.url}
+                    alt=""
+                    draggable={false}
+                    className="absolute max-w-none select-none"
+                    style={{ left: `${l.gif.ix}%`, top: `${l.gif.iy}%`, width: `${l.gif.iw}%`, height: `${l.gif.ih}%` }}
+                  />
+                </div>
+              </div>
+            ) : (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img src={l.url} alt="" draggable={false} className={`block size-full select-none ${a && a.loop !== "none" ? "ca-loop" : ""}`} />
+            )}
           </div>
         );
       })}

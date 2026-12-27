@@ -15,9 +15,25 @@ import {
   Triangle,
 } from "fabric";
 import { FIELD_RE, FIELDS } from "./constants";
+import { relativeSrc } from "@/lib/file-src";
 
 // Sifat tambahan yang disimpan bersama JSON design
 FabricObject.customProperties = ["name", "locked", "anim", "btn"];
+
+// Simpan alamat gambar sebagai relatif (Fabric guna element.src yang sentiasa penuh,
+// cth http://localhost:3000/api/files/...), supaya design boleh dipindah antara domain.
+{
+  const proto = FabricImage.prototype as unknown as { toObject: (props?: unknown[]) => Record<string, unknown>; __relSrc?: boolean };
+  if (!proto.__relSrc) {
+    proto.__relSrc = true;
+    const orig = proto.toObject;
+    proto.toObject = function (this: unknown, props?: unknown[]) {
+      const o = orig.call(this, props);
+      if (typeof o.src === "string") o.src = relativeSrc(o.src, typeof location === "undefined" ? undefined : location.origin);
+      return o;
+    };
+  }
+}
 
 export type AnyCanvas = Canvas | StaticCanvas;
 

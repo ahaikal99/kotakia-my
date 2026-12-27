@@ -22,6 +22,7 @@ import { FIELDS, type EditorFont, type EditorSong } from "./constants";
 import type { StoredDesign } from "@/lib/templates";
 import { MUSIC_TRIGGERS, type MusicTrigger } from "@/lib/card-design";
 import { fmtDuration } from "@/lib/song-format";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 const selectCls = "w-full rounded-lg border border-line bg-white px-2.5 py-2 text-sm outline-none focus:border-gold-400";
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)}s`;
@@ -131,8 +132,8 @@ export function CanvasAnimation({ api }: { api: EditorApi }) {
         <button
           type="button"
           disabled={!count}
-          onClick={() => {
-            if (!confirm("Buang semua animasi objek?")) return;
+          onClick={async () => {
+            if (!(await confirmDialog({ title: "Buang semua animasi objek?", message: "Animasi pada setiap elemen dalam halaman ini akan dibuang.", confirmLabel: "Buang", danger: true }))) return;
             c.getObjects().forEach((o) => o.set("anim", null));
             api.commit();
           }}

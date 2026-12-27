@@ -8,6 +8,7 @@ import { ErrorNote, Field, inputCls, Modal } from "./modal";
 import { Switch } from "./switch";
 import { deleteCategory, moveCategory, saveCategory, setCategoryActive } from "@/lib/library-actions";
 import type { ActionResult } from "@/lib/template-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Category = {
   id: string;
@@ -91,11 +92,14 @@ export function CategoriesManager({ categories }: { categories: Category[] }) {
                 <button
                   type="button"
                   aria-label={`Padam ${c.name}`}
-                  onClick={() => {
-                    const msg = c.total
-                      ? `Padam "${c.name}"? ${c.total} template dalam kategori ini akan menjadi "Tiada kategori".`
-                      : `Padam kategori "${c.name}"?`;
-                    if (window.confirm(msg)) run(() => deleteCategory(c.id));
+                  onClick={async () => {
+                    const ok = await confirmDialog({
+                      title: `Padam kategori "${c.name}"?`,
+                      message: c.total ? `${c.total} template dalam kategori ini akan menjadi "Tiada kategori".` : undefined,
+                      confirmLabel: "Padam",
+                      danger: true,
+                    });
+                    if (ok) run(() => deleteCategory(c.id));
                   }}
                   className="rounded-lg p-2 text-muted hover:bg-red-50 hover:text-red-600"
                 >

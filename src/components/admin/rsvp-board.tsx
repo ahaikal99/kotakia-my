@@ -6,6 +6,7 @@ import { Pill, SearchBox, SummaryTile, selectCls } from "./card";
 import { deleteRsvp } from "@/lib/admin-actions";
 import type { AdminRsvp } from "@/lib/admin-data";
 import { fmtDateTime, waLink } from "@/lib/format";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Filter = "all" | "yes" | "no";
 const PER_PAGE = 50;
@@ -117,8 +118,9 @@ export function RsvpBoard({ rsvps }: { rsvps: AdminRsvp[] }) {
                           type="button"
                           disabled={pending}
                           aria-label={`Padam respons ${r.name}`}
-                          onClick={() => {
-                            if (!window.confirm(`Padam respons RSVP daripada ${r.name}? Tindakan ini tidak boleh dibatalkan.`)) return;
+                          onClick={async () => {
+                            if (!(await confirmDialog({ title: `Padam respons ${r.name}?`, message: "Respons RSVP ini akan dibuang. Tindakan ini tidak boleh dibatalkan.", confirmLabel: "Padam", danger: true })))
+                              return;
                             start(async () => {
                               setError(null);
                               const res = await deleteRsvp(r.id);

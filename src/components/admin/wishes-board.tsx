@@ -6,6 +6,7 @@ import { Pill, SearchBox, selectCls, type PillTone } from "./card";
 import { deleteWish, setWishStatusAdmin } from "@/lib/admin-actions";
 import type { AdminWish } from "@/lib/admin-data";
 import { fmtDateTime } from "@/lib/format";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type WishStatus = AdminWish["status"];
 const statusMeta: Record<WishStatus, { label: string; tone: PillTone }> = {
@@ -138,8 +139,9 @@ function WishItem({ w }: { w: AdminWish }) {
         <Action
           danger
           disabled={pending}
-          onClick={() => {
-            if (window.confirm(`Padam ucapan daripada ${w.name}? Tindakan ini tidak boleh dibatalkan.`)) run(() => deleteWish(w.id));
+          onClick={async () => {
+            if (await confirmDialog({ title: `Padam ucapan daripada ${w.name}?`, message: "Tindakan ini tidak boleh dibatalkan.", confirmLabel: "Padam", danger: true }))
+              run(() => deleteWish(w.id));
           }}
         >
           <Trash2 className="size-3.5" /> Padam

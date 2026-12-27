@@ -5,6 +5,7 @@ import { Check, Copy, ImageUp, Trash2, UploadCloud } from "lucide-react";
 import { Button, SearchBox, selectCls } from "./card";
 import { ErrorNote, Field, inputCls, Modal } from "./modal";
 import { deleteAsset, updateAsset, uploadAsset } from "@/lib/library-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Kind = "hiasan" | "latar" | "bingkai" | "ikon" | "foto";
 type Asset = {
@@ -192,8 +193,8 @@ function AssetDetail({ asset: a, kinds, onClose }: { asset: Asset; kinds: { key:
       if (r.ok) onClose();
       else setError(r.error);
     });
-  const remove = () => {
-    if (!window.confirm(`Padam "${a.name}"? Fail akan dibuang dari storan.`)) return;
+  const remove = async () => {
+    if (!(await confirmDialog({ title: `Padam "${a.name}"?`, message: "Fail akan dibuang dari storan.", confirmLabel: "Padam", danger: true }))) return;
     start(async () => {
       const r = await deleteAsset(a.id);
       if (r.ok) onClose();

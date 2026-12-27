@@ -60,7 +60,7 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
       const { width: W, height: H } = data.design;
       const keep = data.mode === "preview";
       const track = (r: Awaited<ReturnType<typeof renderCardLayers>>) =>
-        urls.push(...[r.full, ...r.layers.map((l) => l.url)].filter((u): u is string => !!u));
+        urls.push(...[r.full, ...r.layers.map((l) => l.url)].filter((u): u is string => !!u && u.startsWith("blob:")));
       if (coverJson) {
         const r = await renderCardLayers(coverJson, W, H, values, keep);
         track(r);

@@ -13,6 +13,7 @@ import {
   setTemplateStatus,
   type ActionResult,
 } from "@/lib/template-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 type Status = "draft" | "published" | "archived";
 
@@ -183,10 +184,10 @@ export function TemplateCard({
                 <MenuItem
                   danger
                   icon={<Trash2 className="size-4" />}
-                  onClick={() => {
-                    if (window.confirm(`Padam template "${t.name}"? Tindakan ini tidak boleh dibatalkan.`))
+                  onClick={async () => {
+                    setMenu(false);
+                    if (await confirmDialog({ title: `Padam template "${t.name}"?`, message: "Tindakan ini tidak boleh dibatalkan.", confirmLabel: "Padam", danger: true }))
                       run(() => deleteTemplate(t.id));
-                    else setMenu(false);
                   }}
                 >
                   Padam

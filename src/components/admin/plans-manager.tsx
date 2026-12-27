@@ -8,6 +8,7 @@ import { Switch } from "./switch";
 import { deletePackage, duplicatePackage, savePackage, setPackageActive, type PackageInput } from "@/lib/admin-actions";
 import type { AdminPackage } from "@/lib/admin-data";
 import { rm2 } from "@/lib/payment-labels";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 const rm = (c: number) => (c % 100 ? rm2(c) : `RM ${(c / 100).toLocaleString("en-MY")}`);
 const durationText = (days: number) => (days % 30 === 0 ? `${days / 30} bulan` : `${days} hari`);
@@ -112,8 +113,9 @@ function PlanCard({ plan, onEdit, onError }: { plan: AdminPackage; onEdit: () =>
           <IconBtn
             dark={dark}
             label="Padam"
-            onClick={() => {
-              if (window.confirm(`Padam pakej ${plan.name}?`)) run(() => deletePackage(plan.id));
+            onClick={async () => {
+              if (await confirmDialog({ title: `Padam pakej ${plan.name}?`, message: "Pakej akan dibuang dari senarai harga.", confirmLabel: "Padam", danger: true }))
+                run(() => deletePackage(plan.id));
             }}
           >
             <Trash2 className="size-4" />

@@ -10,6 +10,7 @@ import { setCustomerActive } from "@/lib/admin-actions";
 import type { AdminCustomer } from "@/lib/admin-data";
 import { fmtDate, fmtDateTime, fmtEvent, waLink } from "@/lib/format";
 import { rm2 } from "@/lib/payment-labels";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 export function CustomersTable({ customers, initialQuery = "" }: { customers: AdminCustomer[]; initialQuery?: string }) {
   const [query, setQuery] = useState(initialQuery);
@@ -106,8 +107,17 @@ function CustomerDrawer({ customer: c, onClose }: { customer: AdminCustomer; onC
   const [pending, start] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const wa = waLink(c.phone, `Salam ${c.name}, ini daripada Kotakia.`);
-  const toggle = () => {
-    if (c.isActive && !window.confirm(`Sekat akaun ${c.name}? Pelanggan akan dilog keluar dan tidak boleh log masuk. Kad sedia ada kekal.`)) return;
+  const toggle = async () => {
+    if (
+      c.isActive &&
+      !(await confirmDialog({
+        title: `Sekat akaun ${c.name}?`,
+        message: "Pelanggan akan dilog keluar dan tidak boleh log masuk. Kad sedia ada kekal.",
+        confirmLabel: "Sekat akaun",
+        danger: true,
+      }))
+    )
+      return;
     start(async () => {
       setError(null);
       const r = await setCustomerActive(c.id, !c.isActive);

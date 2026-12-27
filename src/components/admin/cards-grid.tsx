@@ -9,6 +9,7 @@ import type { AdminCard } from "@/lib/admin-data";
 import type { CardState } from "@/lib/customer";
 import type { FontLike } from "@/lib/font-css";
 import { fmtEvent } from "@/lib/format";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 const statusMeta: Record<CardState, { label: string; tone: PillTone }> = {
   live: { label: "Aktif", tone: "green" },
@@ -174,8 +175,12 @@ function InviteTile({ card: c, fonts }: { card: AdminCard; fonts: FontLike[] }) 
             type="button"
             disabled={pending}
             title={c.isPublished ? "Nyahterbit: tetamu tidak boleh membuka kad" : "Terbitkan kad"}
-            onClick={() => {
-              if (c.isPublished && !window.confirm(`Nyahterbit "${c.title}"? Tetamu tidak lagi boleh membuka kad ini.`)) return;
+            onClick={async () => {
+              if (
+                c.isPublished &&
+                !(await confirmDialog({ title: `Nyahterbit "${c.title}"?`, message: "Tetamu tidak lagi boleh membuka kad ini.", confirmLabel: "Nyahterbit", danger: true }))
+              )
+                return;
               start(async () => {
                 setError(null);
                 const r = await setCardPublished(c.id, !c.isPublished);

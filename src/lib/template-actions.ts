@@ -7,6 +7,7 @@ import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { cards, templates } from "@/db/schema";
+import { relativizeSrcs } from "./file-src";
 
 // Setiap action menyemak sesi pentadbir (requireAdmin) kerana action boleh dipanggil terus.
 // Server action boleh dipanggil terus melalui POST, bukan hanya dari UI.
@@ -60,7 +61,7 @@ export async function saveTemplate(input: SaveTemplateInput): Promise<ActionResu
   const values = {
     name: v.name,
     categoryId: v.categoryId,
-    design: v.design,
+    design: relativizeSrcs(v.design),
     fields: v.fields,
     thumbnailUrl: v.thumbnail,
   };

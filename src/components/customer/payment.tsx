@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { Building2, CheckCircle2, CreditCard, Landmark, LoaderCircle, ShieldCheck, Wallet, XCircle } from "lucide-react";
 import { cancelOrder, completeDummyPayment, startPayment } from "@/lib/order-actions";
+import { confirmDialog } from "@/components/ui/dialogs";
 
 const METHODS = [
   { id: "fpx", label: "Perbankan dalam talian", desc: "Bayar terus dari akaun bank anda", icon: Building2 },
@@ -117,8 +118,17 @@ export function CancelOrderButton({ orderId }: { orderId: string }) {
       <button
         type="button"
         disabled={pending}
-        onClick={() => {
-          if (!window.confirm("Batalkan pesanan ini? Pautan kad yang ditempah akan dilepaskan.")) return;
+        onClick={async () => {
+          if (
+            !(await confirmDialog({
+              title: "Batalkan pesanan ini?",
+              message: "Pautan kad yang ditempah akan dilepaskan.",
+              confirmLabel: "Batalkan pesanan",
+              cancelLabel: "Kembali",
+              danger: true,
+            }))
+          )
+            return;
           setError(null);
           start(async () => {
             const r = await cancelOrder(orderId);
