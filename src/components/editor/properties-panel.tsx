@@ -29,6 +29,9 @@ import {
 import type { EditorApi } from "./editor";
 import { FIELD_RE, SWATCHES, type EditorFont } from "./constants";
 import { applyLock, objectLabel } from "./fabric-utils";
+import { CanvasAnimation, CanvasMusic, ObjectAnimation } from "./animation-panel";
+import { applyButtonStyle, buttonParts, isButton, layoutButton } from "./button";
+import { BUTTON_ACTIONS, BUTTON_STYLES, parseButton, safeUrl, type ButtonAction } from "@/lib/card-button";
 
 export function PropertiesPanel({ api }: { api: EditorApi }) {
   const c = api.canvas;
@@ -91,6 +94,12 @@ function CanvasInfo({ api }: { api: EditorApi }) {
         <p className="mt-3 rounded-xl bg-cream p-3 text-xs leading-relaxed text-muted">
           Pilih mana-mana objek di kanvas untuk ubah warna, font, saiz dan kedudukan.
         </p>
+      </Section>
+      <Section title="Animasi kad">
+        <CanvasAnimation api={api} />
+      </Section>
+      <Section title="Lagu latar">
+        <CanvasMusic api={api} />
       </Section>
       <Section title="Pintasan papan kekunci">
         <dl className="space-y-2 text-xs">
@@ -199,7 +208,8 @@ function ObjectProps({ api, obj }: { api: EditorApi; obj: FabricObject }) {
 
       {isText && <TextProps obj={obj} change={change} fonts={api.fonts} />}
 
-      {!isText && !isImage && !multi && <ShapeProps obj={obj} isGroup={isGroup} change={change} />}
+      {isButton(obj) && !multi && <ButtonProps obj={obj} change={change} fonts={api.fonts} isCover={api.currentPage.kind === "cover"} />}
+      {!isText && !isImage && !multi && !isButton(obj) && <ShapeProps obj={obj} isGroup={isGroup} change={change} />}
 
       {isImage && (
         <Section title="Gambar">
@@ -270,6 +280,12 @@ function ObjectProps({ api, obj }: { api: EditorApi; obj: FabricObject }) {
       <Section title="Kelegapan">
         <Slider value={Math.round(obj.opacity * 100)} min={0} max={100} suffix="%" onChange={(v) => set({ opacity: v / 100 })} />
       </Section>
+
+      {!multi && (
+        <Section title="Animasi">
+          <ObjectAnimation api={api} obj={obj} change={change} />
+        </Section>
+      )}
     </>
   );
 }
@@ -608,5 +624,146 @@ function ColorField({
         ))}
       </div>
     </div>
+  );
+}
+
+// ---------- Butang ----------
+function ButtonProps({ obj, change, fonts, isCover }: { obj: Group; change: () => void; fonts: EditorFont[]; isCover: boolean }) {
+  const { label } = buttonParts(obj);
+  const meta = parseButton(obj.get("btn"))!;
+  const [text, setText] = useState(label.text);
+  const [url, setUrl] = useState(meta.url ?? "");
+  const urlBad = meta.action === "url" && url.trim() !== "" && !safeUrl(url);
+
+  const relayout = () => {
+    layoutButton(obj);
+    change();
+  };
+  const setMeta = (patch: Record<string, unknown>) => {
+    obj.set("btn", { ...meta, ...patch });
+    change();
+  };
+
+  return (
+    <Section title="Butang">
+      <div className="space-y-3">
+        <label className="block">
+          <span className="mb-1 block text-xs text-muted">Teks butang</span>
+          <input
+            id="btn-text"
+            value={text}
+            maxLength={40}
+            onChange={(e) => {
+              setText(e.target.value);
+              label.set("text", e.target.value || " ");
+              relayout();
+            }}
+            className="w-full rounded-lg border border-line px-2.5 py-2 text-sm outline-none focus:border-gold-400"
+          />
+        </label>
+        <div>
+          <span className="mb-1 block text-xs text-muted">Gaya</span>
+          <div className="grid grid-cols-4 gap-1">
+            {BUTTON_STYLES.map((b) => (
+              <button
+                key={b.id}
+                type="button"
+                onClick={() => {
+                  applyButtonStyle(obj, { style: b.id });
+                  change();
+                }}
+                className={`rounded-lg border px-1 py-1.5 text-[11px] ${meta.style === b.id ? "border-gold-400 bg-gold-50 font-semibold" : "border-line hover:border-gold-300"}`}
+              >
+                {b.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ColorField
+          label="Warna butang"
+          value={meta.color}
+          onChange={(v) => {
+            applyButtonStyle(obj, { color: v });
+            change();
+          }}
+        />
+        <ColorField
+          label="Warna teks"
+          value={typeof label.fill === "string" ? label.fill : "#ffffff"}
+          onChange={(v) => {
+            label.set("fill", v);
+            obj.set("dirty", true);
+            change();
+          }}
+        />
+        <label className="block">
+          <span className="mb-1 block text-xs text-muted">Font</span>
+          <select
+            value={label.fontFamily as string}
+            onChange={(e) => {
+              label.set("fontFamily", e.target.value);
+              relayout();
+            }}
+            className="w-full rounded-lg border border-line bg-white px-2.5 py-2 text-sm outline-none focus:border-gold-400"
+          >
+            {fonts.map((f) => (
+              <option key={f.family} value={f.family}>
+                {f.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div>
+          <span className="mb-1 block text-xs text-muted">Saiz teks</span>
+          <Slider value={Math.round(label.fontSize)} min={16} max={120} onChange={(v) => { label.set("fontSize", v); relayout(); }} />
+        </div>
+        <div>
+          <span className="mb-1 block text-xs text-muted">Ruang dalam</span>
+          <Slider value={meta.padX} min={16} max={200} onChange={(v) => { obj.set("btn", { ...meta, padX: v, padY: Math.round(v * 0.47) }); relayout(); }} />
+        </div>
+        {isCover ? (
+          <p className="rounded-xl bg-cream p-3 text-[11px] leading-relaxed text-muted">
+            Di halaman sampul, butang ini membuka kad (tetamu juga boleh tekan di mana-mana pada sampul).
+          </p>
+        ) : (
+          <>
+            <label className="block">
+              <span className="mb-1 block text-xs text-muted">Bila ditekan</span>
+              <select
+                value={meta.action}
+                onChange={(e) => setMeta({ action: e.target.value as ButtonAction })}
+                aria-label="Tindakan butang"
+                className="w-full rounded-lg border border-line bg-white px-2.5 py-2 text-sm outline-none focus:border-gold-400"
+              >
+                {BUTTON_ACTIONS.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            {meta.action === "url" && (
+              <label className="block">
+                <span className="mb-1 block text-xs text-muted">Pautan</span>
+                <input
+                  value={url}
+                  placeholder="https://..."
+                  onChange={(e) => {
+                    setUrl(e.target.value);
+                    const ok = safeUrl(e.target.value);
+                    setMeta({ url: ok ?? undefined });
+                  }}
+                  className={`w-full rounded-lg border px-2.5 py-2 text-sm outline-none ${urlBad ? "border-red-300 focus:border-red-400" : "border-line focus:border-gold-400"}`}
+                />
+                {urlBad && <span className="mt-1 block text-[11px] text-red-600">Pautan mesti bermula dengan https://</span>}
+              </label>
+            )}
+            {meta.action !== "none" && (
+              <p className="text-[11px] leading-snug text-muted">Butang hanya berfungsi jika maklumat berkaitan ada dalam kad (cth: lokasi, nombor telefon).</p>
+            )}
+          </>
+        )}
+      </div>
+    </Section>
   );
 }

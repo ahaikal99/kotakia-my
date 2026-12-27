@@ -12,6 +12,7 @@ export type EditorFont = {
 };
 
 export type EditorAsset = { id: string; name: string; kind: string; url: string };
+export type EditorSong = { id: string; title: string; artist: string | null; url: string; durationSec: number | null };
 
 export const CANVAS_SIZES = [
   { id: "phone", label: "Potret Telefon", width: 1080, height: 1920, note: "1080 × 1920 · WhatsApp & IG Story" },
@@ -31,6 +32,8 @@ export const FIELDS = [
   { key: "tarikh_majlis", label: "Tarikh majlis", sample: "Sabtu, 16 Januari 2027" },
   { key: "masa_majlis", label: "Masa majlis", sample: "11:00 pagi – 4:00 petang" },
   { key: "lokasi_majlis", label: "Lokasi majlis", sample: "Dewan Seri Melati, Shah Alam" },
+  // Diisi automatik dari pautan kad (?untuk=Nama), bukan oleh pelanggan
+  { key: "nama_tetamu", label: "Nama tetamu", sample: "Encik Ali & Keluarga" },
 ] as const;
 
 export const FIELD_RE = /\{\{\s*([a-z0-9_]+)\s*\}\}/g;

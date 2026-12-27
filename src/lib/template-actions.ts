@@ -22,6 +22,21 @@ const saveSchema = z.object({
     height: z.number().int().positive(),
     sizeId: z.string(),
     canvas: z.record(z.string(), z.unknown()),
+    opening: z.enum(["slide", "doors", "curtain", "envelope", "fade"]).optional(),
+    pages: z
+      .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), name: z.string().trim().min(1).max(40), canvas: z.record(z.string(), z.unknown()) }))
+      .max(10, "Maksimum 10 halaman tambahan")
+      .optional(),
+    cover: z.object({ canvas: z.record(z.string(), z.unknown()) }).nullable().optional(),
+    music: z
+      .object({
+        songId: z.uuid().optional(),
+        trigger: z.enum(["open", "delay", "page"]),
+        delay: z.number().min(0).max(120),
+        pageId: z.string().max(40).optional(),
+        startAt: z.number().min(0).max(600),
+      })
+      .optional(),
   }),
   fields: z.array(z.string().regex(/^[a-z0-9_]+$/)).max(50),
   thumbnail: z.string().startsWith("data:image/").max(600_000).nullable(),

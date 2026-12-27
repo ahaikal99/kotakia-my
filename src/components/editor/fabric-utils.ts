@@ -17,7 +17,7 @@ import {
 import { FIELD_RE, FIELDS } from "./constants";
 
 // Sifat tambahan yang disimpan bersama JSON design
-FabricObject.customProperties = ["name", "locked"];
+FabricObject.customProperties = ["name", "locked", "anim", "btn"];
 
 export type AnyCanvas = Canvas | StaticCanvas;
 
@@ -193,7 +193,7 @@ export const STARTERS: { id: StarterId; name: string; desc: string; preview: str
 
 type Spec = { obj: FabricObject; x: number; y: number; locked?: boolean };
 
-function place(canvas: AnyCanvas, specs: Spec[]) {
+export function place(canvas: AnyCanvas, specs: Spec[]) {
   for (const s of specs) {
     s.obj.set({ left: s.x, top: s.y });
     if (s.locked) applyLock(s.obj, true);
@@ -201,7 +201,7 @@ function place(canvas: AnyCanvas, specs: Spec[]) {
   }
 }
 
-function text(
+export function text(
   value: string,
   W: number,
   opts: Partial<{ size: number; font: string; weight: string; fill: string; spacing: number; width: number; style: "italic" | "normal"; name: string }>,

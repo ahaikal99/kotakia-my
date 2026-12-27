@@ -1,24 +1,32 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Music, VolumeX } from "lucide-react";
 
 // Lagu latar kad. Pelayar telefon hanya membenarkan audio selepas sentuhan pengguna,
 // jadi play() dipanggil terus dalam pengendali klik "Buka Kad" (lihat start()).
-export function useBackgroundMusic(url: string | undefined) {
+export function useBackgroundMusic(url: string | undefined, startAt = 0) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const wanted = useRef(false); // tetamu mahu muzik (bukan dijeda oleh sistem)
+  const userOff = useRef(false); // tetamu sendiri matikan: jangan main automatik lagi
+  const unlocking = useRef(false);
 
   useEffect(() => {
     if (!url) return;
     const a = new Audio(url);
-    a.loop = true;
     a.preload = "auto";
-    a.onplay = () => setPlaying(true);
-    a.onpause = () => setPlaying(false);
+    a.onplay = () => !unlocking.current && setPlaying(true);
+    a.onpause = () => !unlocking.current && setPlaying(false);
+    // Ulang dari titik mula (bukan dari 0)
+    a.onended = () => {
+      a.currentTime = startAt;
+      void a.play().catch(() => {});
+    };
+    a.onloadedmetadata = () => {
+      if (a.paused && a.currentTime < startAt) a.currentTime = startAt;
+    };
     audio.current = a;
-    // Jeda bila tetamu tukar app / kunci skrin, sambung bila kembali
     const onVis = () => {
       if (document.hidden) a.pause();
       else if (wanted.current) void a.play().catch(() => {});
@@ -30,12 +38,13 @@ export function useBackgroundMusic(url: string | undefined) {
       a.src = "";
       audio.current = null;
     };
-  }, [url]);
+  }, [url, startAt]);
 
-  const play = () => {
+  const play = useCallback(() => {
     const a = audio.current;
     if (!a) return;
     wanted.current = true;
+    if (a.currentTime < startAt) a.currentTime = startAt;
     // Naik perlahan supaya tidak mengejutkan
     a.volume = 0;
     void a.play().then(
@@ -47,21 +56,47 @@ export function useBackgroundMusic(url: string | undefined) {
       },
       () => (wanted.current = false),
     );
-  };
+  }, [startAt]);
 
-  return {
-    playing,
-    start: play,
-    toggle() {
-      const a = audio.current;
-      if (!a) return;
-      if (a.paused) play();
-      else {
-        wanted.current = false;
-        a.pause();
-      }
-    },
-  };
+  return useMemo(
+    () => ({
+      playing,
+      start: play,
+      // Main tanpa sentuhan (pencetus masa/halaman), kecuali tetamu sudah matikan
+      autoStart() {
+        if (!userOff.current) play();
+      },
+      // Panggil dalam sentuhan pengguna: benarkan audio dimainkan kemudian (iPhone/Safari)
+      unlock() {
+        const a = audio.current;
+        if (!a) return;
+        unlocking.current = true;
+        a.muted = true;
+        void a
+          .play()
+          .then(() => a.pause())
+          .catch(() => {})
+          .finally(() => {
+            a.muted = false;
+            a.currentTime = startAt;
+            unlocking.current = false;
+          });
+      },
+      toggle() {
+        const a = audio.current;
+        if (!a) return;
+        if (a.paused) {
+          userOff.current = false;
+          play();
+        } else {
+          wanted.current = false;
+          userOff.current = true;
+          a.pause();
+        }
+      },
+    }),
+    [playing, play, startAt],
+  );
 }
 
 export function MusicButton({ playing, onToggle, title }: { playing: boolean; onToggle: () => void; title: string }) {

@@ -2,12 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { cache, Canvas, type FabricObject, Textbox } from "fabric";
 import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Clapperboard,
   Download,
   Eye,
   Smartphone,
@@ -18,13 +19,20 @@ import {
   Save,
   Undo2,
 } from "lucide-react";
-import { CANVAS_SIZES, type CanvasSize, type EditorAsset, type EditorFont } from "./constants";
+import { CANVAS_SIZES, FIELD_RE, type CanvasSize, type EditorAsset, type EditorFont, type EditorSong } from "./constants";
 import { googleFontsUrl, uploadedFontFaces } from "@/lib/font-css";
-import { applyLock, buildStarter, detectFields, type StarterId } from "./fabric-utils";
+import { applyLock, buildStarter, type StarterId } from "./fabric-utils";
 import { saveTemplate } from "@/lib/template-actions";
 import { LeftPanel } from "./left-panel";
 import { PropertiesPanel } from "./properties-panel";
 import { PreviewModal } from "./preview-modal";
+import { AnimationPreview } from "./animation-panel";
+import { parseOpening, type OpeningId } from "@/lib/card-animation";
+import { parseMusic, type MusicSettings } from "@/lib/card-design";
+import type { StoredDesign } from "@/lib/templates";
+import { buildCoverJson, buildPageJson, renderThumb, type PagePreset } from "./page-presets";
+import { PageStrip, type PageMeta } from "./page-strip";
+import { isButton } from "./button";
 
 const SNAP = 12; // jarak (px design) untuk lekat ke garis tengah
 
@@ -40,6 +48,17 @@ export type EditorApi = {
   changeSize: (s: CanvasSize) => void;
   /** Font aktif dari menu Font */
   fonts: EditorFont[];
+  /** Animasi buka kad */
+  opening: OpeningId;
+  setOpening: (o: OpeningId) => void;
+  openAnimPreview: () => void;
+  /** Lagu latar */
+  music: MusicSettings;
+  setMusic: (m: MusicSettings) => void;
+  songs: EditorSong[];
+  /** Halaman (untuk pilihan "main lagu bila sampai halaman") */
+  pages: PageMeta[];
+  currentPage: PageMeta;
   /** Pustaka aset dari menu Aset & Gambar */
   assets: EditorAsset[];
   addAsset: (a: EditorAsset) => void;
@@ -71,7 +90,7 @@ export type EditorInitial = {
   name: string;
   categoryId: string | null;
   status: "draft" | "published" | "archived";
-  design: { width: number; height: number; sizeId: string; canvas: Record<string, unknown> } | null;
+  design: StoredDesign | null;
 };
 
 const STATUS_LABEL = { draft: "Draf", published: "Diterbitkan", archived: "Diarkib" } as const;
@@ -81,11 +100,13 @@ export function Editor({
   categories,
   fonts,
   assets: initialAssets,
+  songs,
 }: {
   initial: EditorInitial | null;
   categories: { id: string; name: string }[];
   fonts: EditorFont[];
   assets: EditorAsset[];
+  songs: EditorSong[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -114,6 +135,35 @@ export function Editor({
   const [dirty, setDirty] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
+  const [animPreview, setAnimPreview] = useState<StoredDesign | null>(null);
+  const [opening, setOpeningState] = useState<OpeningId>(() => parseOpening(initial?.design?.opening));
+  const setOpening = useCallback((o: OpeningId) => {
+    setOpeningState(o);
+    setDirty(true);
+  }, []);
+  const [music, setMusicState] = useState<MusicSettings>(() => parseMusic(initial?.design?.music));
+  const setMusic = useCallback((m: MusicSettings) => {
+    setMusicState(m);
+    setDirty(true);
+  }, []);
+
+  // ---------- Halaman ----------
+  // Satu kanvas Fabric; JSON halaman lain disimpan dalam ref dan ditukar bila halaman dipilih.
+  const [pages, setPages] = useState<PageMeta[]>(() => {
+    const d = initial?.design;
+    return [
+      ...(d?.cover ? [{ id: "cover", name: "Sampul", kind: "cover" as const }] : []),
+      { id: "main", name: "Utama", kind: "main" as const },
+      ...(d?.pages ?? []).map((p) => ({ id: p.id, name: p.name, kind: "page" as const })),
+    ];
+  });
+  const [current, setCurrent] = useState("main");
+  const currentRef = useRef("main");
+  const pageJson = useRef(new Map<string, Record<string, unknown>>());
+  const pageHist = useRef(new Map<string, { stack: string[]; index: number; busy: boolean }>());
+  const [thumbs, setThumbs] = useState<Record<string, string>>({});
+  const [switching, setSwitching] = useState(false);
+  const thumbTimer = useRef<number | undefined>(undefined);
   const [exportOpen, setExportOpen] = useState(false);
 
   const scale = zoom ?? fit;
@@ -142,6 +192,15 @@ export function Editor({
     setDirty(true);
     syncHist();
     refresh();
+    // Kemas kini gambar kecil halaman semasa (ditangguh supaya tidak berat)
+    window.clearTimeout(thumbTimer.current);
+    thumbTimer.current = window.setTimeout(() => {
+      const cv = canvasRef.current;
+      if (!cv) return;
+      const id = currentRef.current;
+      const url = cv.toDataURL({ format: "jpeg", quality: 0.7, multiplier: 140 / cv.width });
+      setThumbs((t) => ({ ...t, [id]: url }));
+    }, 700);
   }, [refresh, syncHist]);
 
   const resetHistory = useCallback(() => {
@@ -228,6 +287,10 @@ export function Editor({
       setGuides((g) => (g.v === v && g.h === hz ? g : { v, h: hz }));
     });
     canvas.on("mouse:up", () => setGuides({ v: false, h: false }));
+    // Klik dua kali pada butang: terus ke medan teks butang di panel kanan
+    canvas.on("mouse:dblclick", ({ target }) => {
+      if (isButton(target)) window.setTimeout(() => document.getElementById("btn-text")?.focus(), 50);
+    });
 
     // Font yang siap dimuat kemudian: ukur semula teks supaya tidak terpotong
     const onFontsLoaded = () => remeasure(canvas);
@@ -257,6 +320,19 @@ export function Editor({
       history.current.busy = false;
       resetHistory();
       setCanvas(canvas);
+      // Halaman lain: simpan JSON & jana gambar kecil
+      const others: [string, Record<string, unknown>][] = [
+        ...(design?.cover ? [["cover", design.cover.canvas] as [string, Record<string, unknown>]] : []),
+        ...(design?.pages ?? []).map((p) => [p.id, p.canvas] as [string, Record<string, unknown>]),
+      ];
+      others.forEach(([id, json]) => pageJson.current.set(id, json));
+      for (const [id, json] of others) {
+        try {
+          const url = await renderThumb(json, canvas.width, canvas.height);
+          if (disposed) return;
+          setThumbs((t) => ({ ...t, [id]: url }));
+        } catch {}
+      }
     })();
 
     return () => {
@@ -282,7 +358,8 @@ export function Editor({
   }, [size]);
 
   useEffect(() => {
-    if (!canvas) return;
+    // Kanvas mungkin sudah dibuang (cth: effect dijalankan semula); jangan sentuh kanvas lama
+    if (!canvas || canvasRef.current !== canvas) return;
     canvas.setDimensions({ width: `${size.width * scale}px`, height: `${size.height * scale}px` }, { cssOnly: true });
     canvas.calcOffset();
   }, [scale, size, canvas]);
@@ -323,6 +400,143 @@ export function Editor({
     [pushHistory],
   );
 
+  const jsonOf = useCallback((id: string) => {
+    const c = canvasRef.current!;
+    return id === currentRef.current ? (c.toJSON() as Record<string, unknown>) : pageJson.current.get(id)!;
+  }, []);
+
+  // Tukar halaman: simpan halaman semasa (JSON + sejarah undo), muat halaman dipilih
+  const switchPage = useCallback(
+    async (id: string) => {
+      const c = canvasRef.current;
+      const from = currentRef.current;
+      if (!c || id === from || !pageJson.current.has(id)) return;
+      setSwitching(true);
+      c.discardActiveObject();
+      pageJson.current.set(from, c.toJSON() as Record<string, unknown>);
+      pageHist.current.set(from, history.current);
+      const url = c.toDataURL({ format: "jpeg", quality: 0.7, multiplier: 140 / c.width });
+      setThumbs((t) => ({ ...t, [from]: url }));
+
+      history.current = { stack: [], index: -1, busy: true };
+      await c.loadFromJSON(pageJson.current.get(id)!);
+      pageJson.current.delete(id);
+      relock(c);
+      remeasure(c);
+      const saved = pageHist.current.get(id);
+      history.current = saved ? { ...saved, busy: false } : { stack: [JSON.stringify(c.toJSON())], index: 0, busy: false };
+      currentRef.current = id;
+      setCurrent(id);
+      const thumb = c.toDataURL({ format: "jpeg", quality: 0.7, multiplier: 140 / c.width });
+      setThumbs((t) => ({ ...t, [id]: thumb }));
+      syncHist();
+      refresh();
+      setSwitching(false);
+    },
+    [refresh, syncHist],
+  );
+
+  const newId = () => `p-${Math.random().toString(36).slice(2, 10)}`;
+
+  const addPage = useCallback(
+    async (preset: PagePreset) => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const json = await buildPageJson(preset, c.width, c.height, jsonOf("main"));
+      const label = { tentatif: "Tentatif", ucapan: "Alu-aluan", doa: "Doa", penutup: "Penutup", blank: "Halaman" }[preset];
+      const id = newId();
+      pageJson.current.set(id, json);
+      setPages((ps) => [...ps, { id, name: label, kind: "page" }]);
+      setDirty(true);
+      await switchPage(id);
+    },
+    [jsonOf, switchPage],
+  );
+
+  const addCover = useCallback(async () => {
+    const c = canvasRef.current;
+    if (!c) return;
+    pageJson.current.set("cover", await buildCoverJson(c.width, c.height, jsonOf("main")));
+    setPages((ps) => [{ id: "cover", name: "Sampul", kind: "cover" }, ...ps]);
+    setDirty(true);
+    await switchPage("cover");
+  }, [jsonOf, switchPage]);
+
+  const duplicatePage = useCallback(
+    async (id: string) => {
+      const src = pages.find((p) => p.id === id);
+      if (!src) return;
+      const copyId = newId();
+      pageJson.current.set(copyId, structuredClone(jsonOf(id)));
+      setPages((ps) => {
+        const i = ps.findIndex((p) => p.id === id);
+        return [...ps.slice(0, i + 1), { id: copyId, name: `${src.name} (salinan)`.slice(0, 40), kind: "page" }, ...ps.slice(i + 1)];
+      });
+      setDirty(true);
+      await switchPage(copyId);
+    },
+    [pages, jsonOf, switchPage],
+  );
+
+  const deletePage = useCallback(
+    async (id: string) => {
+      const pg = pages.find((p) => p.id === id);
+      if (!pg || pg.kind === "main") return;
+      if (!window.confirm(pg.kind === "cover" ? "Buang sampul? Kad akan guna sampul lalai." : `Padam halaman "${pg.name}"?`)) return;
+      if (currentRef.current === id) await switchPage("main");
+      pageJson.current.delete(id);
+      pageHist.current.delete(id);
+      setPages((ps) => ps.filter((p) => p.id !== id));
+      setMusicState((m) => (m.pageId === id ? { ...m, pageId: undefined, trigger: "open" } : m));
+      setDirty(true);
+    },
+    [pages, switchPage],
+  );
+
+  const renamePage = useCallback((id: string) => {
+    setPages((ps) => {
+      const pg = ps.find((p) => p.id === id);
+      const n = pg && window.prompt("Nama halaman", pg.name)?.trim().slice(0, 40);
+      if (!n) return ps;
+      setDirty(true);
+      return ps.map((p) => (p.id === id ? { ...p, name: n } : p));
+    });
+  }, []);
+
+  const movePage = useCallback((id: string, dir: -1 | 1) => {
+    setPages((ps) => {
+      const i = ps.findIndex((p) => p.id === id);
+      const j = i + dir;
+      if (i < 0 || !ps[j] || ps[j].kind !== "page") return ps;
+      const next = [...ps];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
+    setDirty(true);
+  }, []);
+
+  // Kumpul design penuh (semua halaman) dari kanvas semasa + ref
+  const collectDesign = useCallback((): StoredDesign => {
+    const c = canvasRef.current!;
+    return {
+      version: 1,
+      width: c.width,
+      height: c.height,
+      sizeId: size.id,
+      canvas: jsonOf("main"),
+      pages: pages.filter((p) => p.kind === "page").map((p) => ({ id: p.id, name: p.name, canvas: jsonOf(p.id) })),
+      cover: pages.some((p) => p.kind === "cover") ? { canvas: jsonOf("cover") } : null,
+      opening,
+      music,
+    };
+  }, [size, pages, opening, music, jsonOf]);
+
+  const openAnimPreview = useCallback(() => {
+    canvasRef.current?.discardActiveObject();
+    canvasRef.current?.requestRenderAll();
+    setAnimPreview(collectDesign());
+  }, [collectDesign]);
+
   // Simpan ke database (jadual templates)
   const save = useCallback(async () => {
     const c = canvasRef.current;
@@ -330,13 +544,20 @@ export function Editor({
     setSaving(true);
     c.discardActiveObject();
     c.renderAll();
-    const thumbnail = c.toDataURL({ format: "jpeg", quality: 0.82, multiplier: 480 / c.width });
+    const design = collectDesign();
+    const thumbnail =
+      currentRef.current === "main"
+        ? c.toDataURL({ format: "jpeg", quality: 0.82, multiplier: 480 / c.width })
+        : await renderThumb(design.canvas, c.width, c.height, 480, 0.82);
+    // Medan yang pelanggan perlu isi, dari semua halaman (nama tetamu diisi automatik)
+    const text = JSON.stringify([design.canvas, design.cover?.canvas, ...(design.pages ?? []).map((p) => p.canvas)]);
+    const fields = [...new Set([...text.matchAll(FIELD_RE)].map((m) => m[1]))].filter((k) => k !== "nama_tetamu");
     const r = await saveTemplate({
       id: templateId ?? undefined,
       name: name.trim() || "Template baru",
       categoryId,
-      design: { version: 1, width: c.width, height: c.height, sizeId: size.id, canvas: c.toJSON() },
-      fields: detectFields(c),
+      design: design as Parameters<typeof saveTemplate>[0]["design"],
+      fields,
       thumbnail,
     });
     setSaving(false);
@@ -348,7 +569,7 @@ export function Editor({
     }
     setDirty(false);
     flash("Template disimpan");
-  }, [saving, templateId, name, categoryId, size, flash]);
+  }, [saving, templateId, name, categoryId, flash, collectDesign]);
 
   // Amaran jika keluar dengan perubahan belum disimpan
   useEffect(() => {
@@ -441,9 +662,13 @@ export function Editor({
   const api = useMemo<EditorApi | null>(
     () =>
       canvas
-        ? { canvas, size, commit: pushHistory, refresh, add, loadStarter, changeSize, fonts: activeFonts, assets, addAsset }
+        ? {
+            canvas, size, commit: pushHistory, refresh, add, loadStarter, changeSize, fonts: activeFonts, assets, addAsset,
+            opening, setOpening, openAnimPreview, music, setMusic, songs, pages,
+            currentPage: pages.find((p) => p.id === current) ?? pages[0],
+          }
         : null,
-    [canvas, size, pushHistory, refresh, add, loadStarter, changeSize, activeFonts, assets, addAsset],
+    [canvas, size, pushHistory, refresh, add, loadStarter, changeSize, activeFonts, assets, addAsset, opening, setOpening, openAnimPreview, music, setMusic, songs, pages, current],
   );
 
   return (
@@ -539,6 +764,14 @@ export function Editor({
           >
             <Eye className="size-4" /> Pratonton
           </button>
+          <button
+            type="button"
+            onClick={openAnimPreview}
+            disabled={!canvas}
+            className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-white/80 hover:bg-white/10 hover:text-white"
+          >
+            <Clapperboard className="size-4" /> Animasi
+          </button>
           {templateId && (
             <a
               href={`/admin/pratonton/${templateId}`}
@@ -591,6 +824,7 @@ export function Editor({
         {/* eslint-disable-next-line react-hooks/refs */}
         {api ? <LeftPanel api={api} /> : <aside className="w-[340px] shrink-0 border-r border-line bg-white" />}
 
+        <div className="flex min-w-0 flex-1 flex-col">
         {/* Ruang kerja kanvas */}
         <main
           ref={stageRef}
@@ -617,15 +851,45 @@ export function Editor({
             </div>
           </div>
           <p className="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 rounded-full bg-white/80 px-3 py-1 text-[11px] text-muted backdrop-blur">
-            {size.label} · {size.width} × {size.height}px · Klik dua kali pada teks untuk edit
+            {current === "cover"
+              ? "Sampul · tetamu tekan di mana-mana untuk buka kad · guna {{nama_tetamu}} untuk nama tetamu"
+              : `${pages.find((p) => p.id === current)?.name ?? ""} · ${size.width} × ${size.height}px · Klik dua kali pada teks untuk edit`}
           </p>
         </main>
+        {canvas && (
+          <PageStrip
+            pages={pages}
+            current={current}
+            thumbs={thumbs}
+            aspect={size.width / size.height}
+            busy={switching}
+            onSelect={switchPage}
+            onAdd={addPage}
+            onAddCover={addCover}
+            onDuplicate={duplicatePage}
+            onDelete={deletePage}
+            onRename={renamePage}
+            onMove={movePage}
+          />
+        )}
+        </div>
 
         {/* eslint-disable-next-line react-hooks/refs */}
         {api ? <PropertiesPanel api={api} /> : <aside className="w-72 shrink-0 border-l border-line bg-white" />}
       </div>
 
       {preview && canvas && <PreviewModal canvas={canvas} size={size} onClose={() => setPreview(false)} />}
+      {/* Suspense sendiri: jika pratonton menunggu sesuatu, hanya modal yang tergantung, bukan editor */}
+      {animPreview && (
+        <Suspense fallback={null}>
+        <AnimationPreview
+          design={animPreview}
+          fonts={activeFonts}
+          song={songs.find((x) => x.id === animPreview.music?.songId) ?? null}
+          onClose={() => setAnimPreview(null)}
+        />
+        </Suspense>
+      )}
 
       {toast && (
         <div className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl bg-ink px-4 py-2.5 text-sm text-white shadow-xl">

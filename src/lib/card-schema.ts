@@ -31,3 +31,17 @@ export const cardDetailsSchema = z.object({
 });
 
 export type CardDetails = z.infer<typeof cardDetailsSchema>;
+
+// Maklumat majlis contoh untuk pratonton (admin / editor)
+export const SAMPLE_DETAILS: CardDetails = cardDetailsSchema.parse({
+  title: "Pratonton Kad",
+  startsAt: "2027-01-16T11:00:00+08:00",
+  endsAt: "2027-01-16T16:00:00+08:00",
+  venue: { name: "Dewan Seri Melati", address: "Persiaran Perbandaran, Seksyen 14, 40000 Shah Alam, Selangor", lat: 3.0733, lng: 101.5185 },
+  contacts: [
+    { name: "Encik Rahman", role: "Bapa pengantin", phone: "+60123456789" },
+    { name: "Puan Salmah", role: "Ibu pengantin", phone: "+60198765432" },
+  ],
+  rsvp: { enabled: true, maxPax: 5 },
+  wishesEnabled: true,
+});

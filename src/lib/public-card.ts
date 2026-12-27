@@ -3,12 +3,13 @@ import { cache } from "react";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { cards, fonts, songs, templates, wishes } from "@/db/schema";
-import { cardDetailsSchema, type CardDetails } from "./card-schema";
+import { cardDetailsSchema, SAMPLE_DETAILS, type CardDetails } from "./card-schema";
 import { requireAdmin } from "./auth";
 import { fileUrl } from "./storage";
 import { readSettings } from "./settings";
 import type { StoredDesign } from "./templates";
 import { FIELDS } from "@/components/editor/constants";
+import { parseMusic } from "./card-design";
 
 // Data yang dihantar ke app kad tetamu. Hanya medan yang perlu dipaparkan (tiada data peribadi pemilik).
 export type CardAppData = {
@@ -25,14 +26,13 @@ export type CardAppData = {
   song: { title: string; artist: string | null; url: string } | null;
 };
 
-// Lagu latar: lagu yang dipilih (jika masih aktif); tanpa id → lagu aktif terbaru (pratonton)
-async function findSong(songId?: string) {
-  if (songId !== undefined && !/^[0-9a-f-]{36}$/i.test(songId)) return null;
+// Lagu latar yang dipilih (hanya jika masih aktif)
+async function findSong(songId: string | undefined) {
+  if (!songId || !/^[0-9a-f-]{36}$/i.test(songId)) return null;
   const [row] = await db
     .select({ title: songs.title, artist: songs.artist, key: songs.storageKey })
     .from(songs)
-    .where(songId ? and(eq(songs.id, songId), eq(songs.isActive, true)) : eq(songs.isActive, true))
-    .orderBy(desc(songs.createdAt))
+    .where(and(eq(songs.id, songId), eq(songs.isActive, true)))
     .limit(1);
   return row ? { title: row.title, artist: row.artist, url: fileUrl(row.key) } : null;
 }
@@ -78,7 +78,8 @@ export const getPublicCard = cache(async function getPublicCard(slug: string): P
       .limit(50),
     db.execute<{ n: number }>(sql`select coalesce(sum(pax), 0)::int as n from rsvps where card_id = ${row.id} and attending`),
     activeFonts(),
-    details.songId ? findSong(details.songId) : null,
+    // Lagu khusus kad (pilihan pelanggan) mengatasi lagu template
+    findSong(details.songId ?? parseMusic((row.design as StoredDesign).music).songId),
   ]);
 
   return {
@@ -120,19 +121,7 @@ export async function getTemplateAppPreview(templateId: string): Promise<CardApp
     attendingCount: 128,
     showBranding: settings.kad.paparJenama,
     brandName: settings.perniagaan.namaJenama,
-    song: await findSong(),
+    song: await findSong(parseMusic((t.design as StoredDesign).music).songId),
   };
 }
 
-const SAMPLE_DETAILS: CardDetails = cardDetailsSchema.parse({
-  title: "Pratonton Kad",
-  startsAt: "2027-01-16T11:00:00+08:00",
-  endsAt: "2027-01-16T16:00:00+08:00",
-  venue: { name: "Dewan Seri Melati", address: "Persiaran Perbandaran, Seksyen 14, 40000 Shah Alam, Selangor", lat: 3.0733, lng: 101.5185 },
-  contacts: [
-    { name: "Encik Rahman", role: "Bapa pengantin", phone: "+60123456789" },
-    { name: "Puan Salmah", role: "Ibu pengantin", phone: "+60198765432" },
-  ],
-  rsvp: { enabled: true, maxPax: 5 },
-  wishesEnabled: true,
-});

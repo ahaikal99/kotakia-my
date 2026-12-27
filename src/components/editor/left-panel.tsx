@@ -26,8 +26,13 @@ import {
   Type,
   Upload,
   Wallpaper,
+  Sparkles,
 } from "lucide-react";
 import type { EditorApi } from "./editor";
+import { parseAnim } from "@/lib/card-animation";
+import { BUTTON_STYLES } from "@/lib/card-button";
+import { deriveTheme } from "@/components/card-app/theme";
+import { makeButton } from "./button";
 import { uploadAsset } from "@/lib/library-actions";
 import { BACKGROUNDS, CANVAS_SIZES, FIELDS } from "./constants";
 import {
@@ -244,6 +249,32 @@ function ElementsTab({ api }: { api: EditorApi }) {
       <div>
         <Heading sub="Hiasan biasa untuk kad jemputan">Bingkai & hiasan</Heading>
         {grid(decor)}
+      </div>
+      <div>
+        <Heading sub="Klik dua kali untuk tukar teks. Boleh buka RSVP, lokasi, pautan dan lain-lain">Butang</Heading>
+        <div className="grid grid-cols-2 gap-2">
+          {BUTTON_STYLES.map((b) => (
+            <button
+              key={b.id}
+              type="button"
+              onClick={() => {
+                // Warna ikut tema design halaman semasa
+                const accent = deriveTheme(api.canvas.toJSON() as Record<string, unknown>).accent;
+                api.add(makeButton(b.id, { accent, text: api.currentPage.kind === "cover" ? "Buka Kad" : "Sahkan Kehadiran" }));
+              }}
+              className="flex flex-col items-center gap-2 rounded-xl border border-line px-2 py-3 transition hover:border-gold-300 hover:bg-cream/50"
+            >
+              <span
+                className={`px-3 py-1.5 text-[11px] font-semibold ${b.id === "pill" ? "rounded-full" : "rounded-md"} ${
+                  b.id === "outline" ? "border-2 border-gold-500 text-gold-700" : b.id === "soft" ? "bg-gold-100 text-gold-800" : "bg-gold-500 text-white"
+                }`}
+              >
+                Butang
+              </span>
+              <span className="text-[11px] text-muted">{b.label}</span>
+            </button>
+          ))}
+        </div>
       </div>
     </div>
   );
@@ -517,6 +548,11 @@ function LayersTab({ api }: { api: EditorApi }) {
                 <button type="button" onClick={() => select(o)} className={`min-w-0 flex-1 truncate text-left ${o.visible ? "" : "text-muted line-through"}`}>
                   {objectLabel(o)}
                 </button>
+                {parseAnim(o.get("anim")) && (
+                  <span title="Ada animasi" className="shrink-0 text-gold-600">
+                    <Sparkles className="size-3.5" aria-label="Ada animasi" />
+                  </span>
+                )}
                 <div className={`items-center ${isActive ? "flex" : "hidden group-hover:flex"}`}>
                   <IconBtn label="Ke depan" onClick={() => move(o, "up")} disabled={i === 0}>
                     <ChevronUp className="size-3.5" />

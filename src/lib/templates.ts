@@ -13,6 +13,14 @@ export type StoredDesign = {
   height: number;
   sizeId: string;
   canvas: Record<string, unknown>;
+  /** Animasi buka kad (lihat card-animation.ts) */
+  opening?: string;
+  /** Halaman tambahan selepas halaman utama (lihat card-design.ts) */
+  pages?: { id: string; name: string; canvas: Record<string, unknown> }[];
+  /** Halaman sampul (skrin buka kad) yang didesign sendiri */
+  cover?: { canvas: Record<string, unknown> } | null;
+  /** Lagu latar & bila ia dimainkan */
+  music?: { songId?: string; trigger: string; delay: number; pageId?: string; startAt: number };
 };
 
 export async function listCategories() {

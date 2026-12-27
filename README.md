@@ -70,3 +70,30 @@ Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-sc
 - Lagu latar: muat naik di **Studio Design → Lagu** (MP3 / M4A, maks 15MB), kemudian set `songId` dalam `cards.details`.
   Lagu bermula bila tetamu tekan "Buka Kad", dijeda bila skrin dikunci, dan boleh dimatikan dengan butang muzik.
 - RSVP & ucapan disimpan ke `rsvps` / `wishes`. Ucapan mengikut tetapan "perlu diluluskan" (Tetapan → Kad & Pesanan).
+
+## Animasi kad (Editor Design)
+
+- **Animasi objek**: pilih objek, kemudian bahagian **Animasi** di panel kanan. Pilih animasi masuk (pudar, naik, zum, melantun,
+  tulisan tangan, menaip, dll), tempoh, masa mula, dan animasi berulang (terapung, berdenyut, bercahaya, dll).
+- **Animasi buka kad**: klik ruang kosong kanvas, kemudian **Animasi kad**. Pilih slaid, pintu, tirai, sampul surat atau pudar.
+- **Automatik** memberi animasi kepada semua objek ikut susunan atas ke bawah. Butang **Animasi** di bar atas memaparkan
+  pratonton app kad sebenar dalam bingkai telefon.
+- Data disimpan dalam JSON design: `anim` pada setiap objek dan `opening` pada design (lihat `src/lib/card-animation.ts`).
+  App kad merender objek beranimasi sebagai lapisan berasingan dan menggerakkannya dengan CSS. Tetapan "kurangkan
+  gerakan" pada telefon dihormati.
+
+## Halaman, sampul & lagu (Editor Design)
+
+- **Berbilang halaman**: jalur halaman di bawah kanvas, kemudian **+ Halaman**. Pilih Tentatif majlis, Kata alu-aluan,
+  Doa pengantin, Penutup atau Halaman kosong (maksimum 10 halaman tambahan). Halaman baharu mewarisi latar & bingkai
+  berkunci dari halaman utama. Menu ⋯ pada halaman: nama semula, gandakan, alih, padam. Undo/redo berasingan bagi setiap halaman.
+- **Sampul sendiri**: **+ Sampul** untuk design skrin buka kad. Guna medan `{{nama_tetamu}}` (diisi dari pautan `?untuk=Nama`).
+  Tetamu tekan di mana-mana pada sampul untuk buka kad. Animasi objek di sampul terus dimainkan.
+- **Lagu**: klik ruang kosong kanvas, kemudian **Lagu latar**. Pilih lagu (dari menu Lagu) dan bila ia dimainkan: bila kad dibuka,
+  selepas N saat, atau bila tetamu sampai halaman tertentu. Juga boleh pilih saat mula lagu. Lagu khusus kad
+  (`cards.details.songId`) mengatasi lagu template.
+- Dalam app kad, halaman dipaparkan berturutan (skrol). Animasi setiap halaman bermula bila halaman itu kelihatan.
+- Struktur JSON: `canvas` (halaman utama), `pages[]`, `cover`, `opening`, `music` (lihat `src/lib/card-design.ts`).
+- **Butang**: tab **Elemen**, kemudian **Butang** (Penuh, Bulat, Garis luar, Lembut). Klik dua kali pada butang untuk tukar teks.
+  Di panel kanan: warna, font, saiz, dan **Bila ditekan**: RSVP, lokasi, kalendar, ucapan, hubungi atau pautan web (https sahaja).
+  Butang di halaman sampul sentiasa membuka kad. Disimpan sebagai sifat `btn` pada kumpulan (lihat `src/lib/card-button.ts`).

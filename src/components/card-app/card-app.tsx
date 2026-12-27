@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { CalendarDays, LoaderCircle, MailOpen, MapPin, MessageCircleHeart, Phone, Send, Users } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CalendarDays, LoaderCircle, MapPin, MessageCircleHeart, Phone, Send, Users } from "lucide-react";
 import { googleFontsUrl, uploadedFontFaces } from "@/lib/font-css";
 import type { CardAppData } from "@/lib/public-card";
+import { openingMs, parseOpening } from "@/lib/card-animation";
+import { designCover, designPages, parseMusic } from "@/lib/card-design";
+import { AnimatedDesign } from "./animated-design";
+import { Cover } from "./cover";
 import { MusicButton, useBackgroundMusic } from "./music";
+import type { CardHotspot, CardLayer } from "./render";
+import type { ButtonAction } from "@/lib/card-button";
 import { BottomSheet } from "./sheet";
 import { CalendarSheet, ContactSheet, Countdown, LocationSheet, RsvpSheet, WishesSheet } from "./sheets";
 import { deriveTheme, fontFamilies } from "./theme";
@@ -12,39 +18,97 @@ import { fmtDate } from "./utils";
 
 type SheetKey = "kalendar" | "lokasi" | "rsvp" | "ucapan" | "hubungi";
 
-export function CardApp({ data, guest }: { data: CardAppData; guest?: string }) {
+// `embedded`: dipaparkan dalam bingkai (pratonton editor), bukan skrin penuh
+export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: string; embedded?: boolean }) {
   const canvas = data.design.canvas as Record<string, unknown>;
   const theme = useMemo(() => deriveTheme(canvas), [canvas]);
+  const pages = useMemo(() => designPages(data.design), [data.design]);
+  const coverJson = useMemo(() => designCover(data.design), [data.design]);
+  const musicCfg = useMemo(() => parseMusic(data.design.music), [data.design.music]);
   const [img, setImg] = useState<string | null>(null);
+  const [pageLayers, setPageLayers] = useState<(CardLayer[] | null)[]>(() => pages.map(() => null));
+  const [pageSpots, setPageSpots] = useState<CardHotspot[][]>(() => pages.map(() => []));
+  const [coverLayers, setCoverLayers] = useState<CardLayer[] | null>(null);
   const [opened, setOpened] = useState(false);
-  const music = useBackgroundMusic(data.song?.url);
+  const [revealed, setRevealed] = useState(false); // animasi buka kad hampir tamat
+  const opening = parseOpening(data.design.opening);
+  const music = useBackgroundMusic(data.song?.url, musicCfg.startAt);
   const [sheet, setSheet] = useState<SheetKey | null>(null);
   const close = useCallback(() => setSheet(null), []);
+  const scroller = useRef<HTMLElement>(null);
   const d = data.details;
 
-  // Muat hanya font yang digunakan dalam design, kemudian render design kepada gambar
+  // {{nama_tetamu}} diisi dari pautan (?untuk=Nama)
+  const values = useMemo(() => ({ ...data.values, nama_tetamu: guest?.trim() || "Tetamu yang dihormati" }), [data.values, guest]);
+
+  // Muat hanya font yang digunakan dalam design (semua halaman + sampul)
   const used = useMemo(() => {
-    const fam = new Set(fontFamilies(canvas));
+    const fam = new Set([...pages.map((p) => p.canvas), ...(coverJson ? [coverJson] : [])].flatMap((c) => fontFamilies(c)));
     return data.fonts.filter((f) => fam.has(f.family));
-  }, [canvas, data.fonts]);
+  }, [pages, coverJson, data.fonts]);
   const fontCss = googleFontsUrl(used);
   const faces = uploadedFontFaces(used);
 
+  // Render sampul dahulu (dilihat pertama), kemudian setiap halaman satu demi satu
   useEffect(() => {
-    let url: string | null = null;
+    const urls: string[] = [];
     let cancelled = false;
     (async () => {
       const variants = ["400", "700", "italic 400", "600"];
       await Promise.allSettled(used.flatMap((f) => variants.map((v) => document.fonts.load(`${v} 40px "${f.family}"`))));
-      const { renderCardImage } = await import("./render");
-      url = await renderCardImage(canvas, data.design.width, data.design.height, data.values, data.mode === "preview");
-      if (!cancelled) setImg(url);
+      const { renderCardLayers } = await import("./render");
+      const { width: W, height: H } = data.design;
+      const keep = data.mode === "preview";
+      const track = (r: Awaited<ReturnType<typeof renderCardLayers>>) =>
+        urls.push(...[r.full, ...r.layers.map((l) => l.url)].filter((u): u is string => !!u));
+      if (coverJson) {
+        const r = await renderCardLayers(coverJson, W, H, values, keep);
+        track(r);
+        if (cancelled) return;
+        setCoverLayers(r.layers);
+      }
+      for (let i = 0; i < pages.length; i++) {
+        const r = await renderCardLayers(pages[i].canvas, W, H, values, keep);
+        track(r);
+        if (cancelled) return;
+        if (i === 0) setImg(r.full);
+        setPageLayers((ls) => ls.map((l, j) => (j === i ? r.layers : l)));
+        setPageSpots((ls) => ls.map((l, j) => (j === i ? r.hotspots : l)));
+      }
     })();
     return () => {
       cancelled = true;
-      if (url) URL.revokeObjectURL(url);
+      urls.forEach((u) => URL.revokeObjectURL(u));
     };
-  }, [canvas, data.design.width, data.design.height, data.values, data.mode, used]);
+  }, [pages, coverJson, data.design, values, data.mode, used]);
+
+  const songStarted = useRef(false);
+  const autoPlay = useCallback(() => {
+    if (songStarted.current) return;
+    songStarted.current = true;
+    music.autoStart();
+  }, [music]);
+
+  const open = () => {
+    setOpened(true);
+    // Lagu: mesti "dibuka kunci" dalam sentuhan ini supaya boleh dimainkan kemudian (iPhone)
+    if (musicCfg.trigger === "open") {
+      songStarted.current = true;
+      music.start();
+    } else {
+      music.unlock();
+      if (musicCfg.trigger === "delay") window.setTimeout(autoPlay, musicCfg.delay * 1000);
+    }
+    // Animasi objek bermula sejurus sebelum animasi buka kad tamat
+    window.setTimeout(() => setRevealed(true), Math.max(0, openingMs(opening) - 250));
+  };
+
+  const onPageSeen = useCallback(
+    (id: string) => {
+      if (musicCfg.trigger === "page" && musicCfg.pageId === id) autoPlay();
+    },
+    [musicCfg, autoPlay],
+  );
 
   const nav: { key: SheetKey; label: string; icon: typeof Phone; title: string }[] = [];
   if (d.startsAt) nav.push({ key: "kalendar", label: "Kalendar", icon: CalendarDays, title: "Simpan Tarikh" });
@@ -53,6 +117,16 @@ export function CardApp({ data, guest }: { data: CardAppData; guest?: string }) 
   if (d.wishesEnabled) nav.push({ key: "ucapan", label: "Ucapan", icon: MessageCircleHeart, title: "Ucapan Tetamu" });
   if (d.contacts.length) nav.push({ key: "hubungi", label: "Hubungi", icon: Phone, title: "Hubungi Tuan Rumah" });
   const current = nav.find((n) => n.key === sheet);
+
+  // Butang dalam design: buka panel berkaitan (jika ada dalam kad) atau pautan web
+  const onAction = (action: ButtonAction, url?: string) => {
+    if (action === "url") {
+      if (url) window.open(url, "_blank", "noopener,noreferrer");
+      return;
+    }
+    if (action !== "none" && nav.some((n) => n.key === action)) setSheet(action);
+  };
+  const usable = (h: CardHotspot) => h.action === "url" || nav.some((n) => n.key === h.action);
 
   const vars = {
     "--card-surface": theme.surface,
@@ -63,8 +137,10 @@ export function CardApp({ data, guest }: { data: CardAppData; guest?: string }) 
   } as React.CSSProperties;
 
   return (
-    <div className="card-root fixed inset-0 overflow-hidden bg-[#0e0c0a]" style={vars}>
-      {fontCss && <link rel="stylesheet" href={fontCss} precedence="default" />}
+    <div className={`card-root ${embedded ? "absolute" : "fixed"} inset-0 overflow-clip bg-[#0e0c0a]`} style={vars}>
+      {/* Dalam editor (embedded) guna <link> biasa: <link precedence> menggantung (suspend) render sehingga CSS
+          dimuat, dan ini menggantung seluruh editor. Font tetap ditunggu melalui document.fonts sebelum render. */}
+      {fontCss && (embedded ? <link rel="stylesheet" href={fontCss} /> : <link rel="stylesheet" href={fontCss} precedence="default" />)}
       {faces && <style>{faces}</style>}
 
       {/* Latar kabur untuk skrin lebar (desktop / tablet) */}
@@ -73,18 +149,24 @@ export function CardApp({ data, guest }: { data: CardAppData; guest?: string }) 
         <img src={img} alt="" aria-hidden className="absolute inset-0 size-full scale-125 object-cover opacity-50 blur-3xl" />
       )}
 
-      <div className="relative mx-auto flex h-full w-full max-w-[440px] flex-col overflow-hidden shadow-2xl sm:my-0" style={{ background: theme.bg }}>
-        <main className="flex-1 overflow-y-auto overscroll-contain pb-32" style={{ color: "var(--card-ink)" }}>
-          <div className="relative w-full" style={{ aspectRatio: `${data.design.width} / ${data.design.height}`, background: theme.bg }}>
-            {img ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={img} alt={d.title || "Kad jemputan"} className="card-fade-in size-full object-contain" />
-            ) : (
-              <div className="flex size-full items-center justify-center">
-                <LoaderCircle className="size-8 animate-spin opacity-40" />
-              </div>
-            )}
-          </div>
+      <div className="relative mx-auto flex h-full w-full max-w-[440px] flex-col overflow-clip shadow-2xl sm:my-0" style={{ background: theme.bg }}>
+        <main ref={scroller} className="flex-1 overflow-y-auto overscroll-contain pb-32" style={{ color: "var(--card-ink)" }}>
+          {pages.map((pg, i) => (
+            <PageView
+              key={pg.id}
+              id={pg.id}
+              layers={pageLayers[i]}
+              hotspots={pageSpots[i].filter(usable)}
+              onAction={onAction}
+              width={data.design.width}
+              height={data.design.height}
+              bg={theme.bg}
+              active={revealed}
+              root={scroller}
+              onSeen={onPageSeen}
+              alt={i === 0 ? d.title || "Kad jemputan" : `${d.title || "Kad jemputan"}: ${pg.name}`}
+            />
+          ))}
 
           {/* Maklumat ringkas di bawah design */}
           <div className="space-y-4 px-5 pt-6">
@@ -160,40 +242,89 @@ export function CardApp({ data, guest }: { data: CardAppData; guest?: string }) 
           {sheet === "hubungi" && <ContactSheet data={data} />}
         </BottomSheet>
 
-        {/* Skrin pembuka: "sampul" kad */}
-        <div
-          className={`card-cover isolate absolute inset-0 z-50 flex flex-col items-center justify-center px-8 text-center transition-all duration-700 ${
-            opened ? "pointer-events-none -translate-y-full opacity-0" : ""
-          }`}
-          aria-hidden={opened}
-        >
-          {/* Design kad dikaburkan sebagai latar sampul */}
-          {img && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={img} alt="" aria-hidden className="card-fade-in absolute inset-0 -z-10 size-full scale-110 object-cover opacity-35 blur-md" />
-          )}
-          <p className="text-[11px] font-semibold uppercase tracking-[0.35em] opacity-70">Jemputan</p>
-          <h1 className="mt-4 font-serif text-4xl font-semibold leading-tight">{d.title || "Kad Jemputan"}</h1>
-          {d.startsAt && <p className="mt-3 text-sm opacity-80">{fmtDate(d.startsAt)}</p>}
-          {guest && (
-            <div className="mt-10">
-              <p className="text-xs opacity-60">Kepada</p>
-              <p className="mt-1 text-lg font-semibold">{guest}</p>
-            </div>
-          )}
-          <button
-            type="button"
-            onClick={() => {
-              setOpened(true);
-              music.start();
-            }}
-            className="card-accent mt-10 inline-flex items-center gap-2 rounded-full px-7 py-3.5 text-sm font-semibold shadow-lg transition active:scale-95"
-          >
-            <MailOpen className="size-4" /> Buka Kad
-          </button>
-          {data.mode === "preview" && <p className="absolute bottom-8 text-xs opacity-60">Pratonton admin · data contoh</p>}
-        </div>
+        {/* Skrin pembuka: "sampul" kad dengan animasi buka pilihan design */}
+        <Cover
+          opening={opening}
+          opened={opened}
+          onOpen={open}
+          img={img}
+          designed={coverJson ? { layers: coverLayers, width: data.design.width, height: data.design.height } : undefined}
+          title={d.title || "Kad Jemputan"}
+          date={d.startsAt ? fmtDate(d.startsAt) : undefined}
+          guest={guest}
+          preview={data.mode === "preview"}
+        />
       </div>
+    </div>
+  );
+}
+
+// Satu halaman kad. Animasi bermula bila halaman kelihatan (selepas kad dibuka) dan tidak berulang.
+function PageView({
+  id,
+  layers,
+  hotspots,
+  onAction,
+  width,
+  height,
+  bg,
+  active,
+  root,
+  onSeen,
+  alt,
+}: {
+  id: string;
+  layers: CardLayer[] | null;
+  hotspots: CardHotspot[];
+  onAction: (a: ButtonAction, url?: string) => void;
+  width: number;
+  height: number;
+  bg: string;
+  active: boolean;
+  root: React.RefObject<HTMLElement | null>;
+  onSeen: (id: string) => void;
+  alt: string;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !active || seen) return;
+    const io = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          setSeen(true);
+          onSeen(id);
+          io.disconnect();
+        }
+      },
+      { root: root.current, threshold: 0.35 },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [active, seen, id, onSeen, root]);
+
+  return (
+    <div ref={ref} className="relative w-full" style={{ aspectRatio: `${width} / ${height}`, background: bg }}>
+      {layers ? (
+        <>
+          <AnimatedDesign layers={layers} width={width} height={height} playing={seen} alt={alt} />
+          {hotspots.map((h, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => onAction(h.action, h.url)}
+              aria-label={h.label || "Butang"}
+              className="absolute z-10 rounded-2xl focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[var(--card-accent)] active:bg-black/5"
+              style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }}
+            />
+          ))}
+        </>
+      ) : (
+        <div className="flex size-full items-center justify-center">
+          <LoaderCircle className="size-8 animate-spin opacity-40" />
+        </div>
+      )}
     </div>
   );
 }

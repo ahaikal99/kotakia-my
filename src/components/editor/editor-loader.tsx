@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { EditorInitial } from "./editor";
-import type { EditorAsset, EditorFont } from "./constants";
+import type { EditorAsset, EditorFont, EditorSong } from "./constants";
 
 // Fabric.js perlukan browser (canvas DOM), jadi editor tidak dirender di server
 const Editor = dynamic(() => import("./editor").then((m) => m.Editor), {
@@ -19,6 +19,7 @@ export function EditorLoader(props: {
   categories: { id: string; name: string }[];
   fonts: EditorFont[];
   assets: EditorAsset[];
+  songs: EditorSong[];
 }) {
   return <Editor {...props} />;
 }
