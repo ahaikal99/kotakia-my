@@ -1,3 +1,4 @@
+import { adminBadges } from "@/lib/admin-data";
 import { requireAdmin } from "@/lib/auth";
 import { AdminShell } from "./admin-shell";
 
@@ -5,7 +6,14 @@ import { AdminShell } from "./admin-shell";
 // Kandungan halaman (children) hanya dirender selepas semakan lulus.
 export async function AdminGate({ children }: { children: React.ReactNode }) {
   const admin = await requireAdmin();
-  return <AdminShell user={{ name: admin.name, username: admin.username }}>{children}</AdminShell>;
+  const b = await adminBadges();
+  // Lencana menu sisi: kiraan sebenar yang perlukan tindakan
+  const badges: Record<string, number> = { "/admin/pesanan": b.pendingOrders, "/admin/pembayaran": b.awaitingBank, "/admin/ucapan": b.reportedWishes };
+  return (
+    <AdminShell user={{ name: admin.name, username: admin.username }} badges={badges}>
+      {children}
+    </AdminShell>
+  );
 }
 
 export async function EditorGate({ children }: { children: React.ReactNode }) {

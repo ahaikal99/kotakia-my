@@ -7,14 +7,14 @@ import { Sidebar } from "./sidebar";
 
 export type ShellUser = { name: string; username: string | null };
 
-export function AdminShell({ children, user }: { children: React.ReactNode; user: ShellUser | null }) {
+export function AdminShell({ children, user, badges }: { children: React.ReactNode; user: ShellUser | null; badges?: Record<string, number> }) {
   const [open, setOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen bg-cream">
       {/* Sidebar desktop */}
-      <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block">
-        <Sidebar />
+      <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block print:hidden">
+        <Sidebar badges={badges} />
       </aside>
 
       {/* Sidebar mobile */}
@@ -22,7 +22,7 @@ export function AdminShell({ children, user }: { children: React.ReactNode; user
         <div className="fixed inset-0 z-40 lg:hidden">
           <div className="absolute inset-0 bg-ink/50" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 w-64">
-            <Sidebar onNavigate={() => setOpen(false)} />
+            <Sidebar badges={badges} onNavigate={() => setOpen(false)} />
           </aside>
           <button
             type="button"
@@ -35,8 +35,8 @@ export function AdminShell({ children, user }: { children: React.ReactNode; user
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col lg:pl-64">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-4 border-b border-line bg-white/85 px-4 backdrop-blur md:px-8">
+      <div className="flex min-w-0 flex-1 flex-col lg:pl-64 print:pl-0">
+        <header className="sticky top-0 z-30 flex h-16 print:hidden items-center gap-4 border-b border-line bg-white/85 px-4 backdrop-blur md:px-8">
           <button
             type="button"
             onClick={() => setOpen(true)}

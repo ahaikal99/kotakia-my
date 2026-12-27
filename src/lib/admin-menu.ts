@@ -46,7 +46,7 @@ export const adminMenu: MenuGroup[] = [
   {
     title: "Jualan",
     items: [
-      { label: "Pesanan", icon: ShoppingBag, href: "/admin/pesanan", badge: "4" },
+      { label: "Pesanan", icon: ShoppingBag, href: "/admin/pesanan" },
       { label: "Pakej & Harga", icon: Package, href: "/admin/pakej" },
       { label: "Pembayaran", icon: CreditCard, href: "/admin/pembayaran" },
     ],
@@ -57,7 +57,7 @@ export const adminMenu: MenuGroup[] = [
       { label: "Senarai Pelanggan", icon: Users, href: "/admin/pelanggan" },
       { label: "Kad Aktif", icon: MailOpen, href: "/admin/kad-aktif" },
       { label: "RSVP", icon: CalendarCheck, href: "/admin/rsvp" },
-      { label: "Ucapan Tetamu", icon: MessageSquareHeart, href: "/admin/ucapan", badge: "2" },
+      { label: "Ucapan Tetamu", icon: MessageSquareHeart, href: "/admin/ucapan" },
     ],
   },
   {

@@ -21,8 +21,9 @@ import {
   Users,
 } from "lucide-react";
 import { getLandingData, type LandingData } from "@/lib/landing";
-import { rm } from "@/lib/admin-mock";
 import { PreviewFonts, TemplatePreview } from "@/components/landing/template-preview";
+
+const rm = (n: number) => `RM ${n.toLocaleString("en-MY", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
 
 export const metadata: Metadata = {
   title: "Ecard Kotakia — Kad Jemputan Digital untuk Semua Majlis",

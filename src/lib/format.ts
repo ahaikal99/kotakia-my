@@ -63,3 +63,9 @@ export function toLocalInput(iso: string | null | undefined) {
   if (Number.isNaN(t)) return "";
   return new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 16);
 }
+
+// Pautan WhatsApp ke nombor pelanggan (format Malaysia: 012... -> 6012...)
+export function waLink(phone: string | null | undefined, text = "") {
+  const n = (phone ?? "").replace(/\D/g, "").replace(/^0/, "60");
+  return n.length >= 10 ? `https://wa.me/${n}${text ? `?text=${encodeURIComponent(text)}` : ""}` : null;
+}

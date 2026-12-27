@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { q } from "@/db/sql";
 import { db } from "@/db";
 import { cards, orders, packages, payments, rsvps, templates, users, wishes } from "@/db/schema";
 import { getSessionUser } from "./session";
@@ -27,11 +28,11 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // Statistik setiap kad (RSVP & ucapan) dalam satu pertanyaan
 const stats = {
-  attending: sql<number>`(select count(*)::int from ${rsvps} where ${rsvps.cardId} = ${cards.id} and ${rsvps.attending})`,
-  pax: sql<number>`(select coalesce(sum(${rsvps.pax}), 0)::int from ${rsvps} where ${rsvps.cardId} = ${cards.id} and ${rsvps.attending})`,
-  declined: sql<number>`(select count(*)::int from ${rsvps} where ${rsvps.cardId} = ${cards.id} and not ${rsvps.attending})`,
-  wishes: sql<number>`(select count(*)::int from ${wishes} where ${wishes.cardId} = ${cards.id})`,
-  pendingWishes: sql<number>`(select count(*)::int from ${wishes} where ${wishes.cardId} = ${cards.id} and ${wishes.status} = 'pending')`,
+  attending: sql<number>`(select count(*)::int from ${rsvps} where ${rsvps.cardId} = ${q(cards.id)} and ${rsvps.attending})`,
+  pax: sql<number>`(select coalesce(sum(${rsvps.pax}), 0)::int from ${rsvps} where ${rsvps.cardId} = ${q(cards.id)} and ${rsvps.attending})`,
+  declined: sql<number>`(select count(*)::int from ${rsvps} where ${rsvps.cardId} = ${q(cards.id)} and not ${rsvps.attending})`,
+  wishes: sql<number>`(select count(*)::int from ${wishes} where ${wishes.cardId} = ${q(cards.id)})`,
+  pendingWishes: sql<number>`(select count(*)::int from ${wishes} where ${wishes.cardId} = ${q(cards.id)} and ${wishes.status} = 'pending')`,
 };
 
 export type CardState = "draft" | "live" | "past" | "expired";
@@ -67,7 +68,7 @@ export async function listMyCards() {
 }
 
 // Kanvas halaman utama untuk dilukis dengan nilai pelanggan
-function designPreview(design: unknown) {
+export function designPreview(design: unknown) {
   const d = design as StoredDesign | null;
   return d?.canvas && typeof d.width === "number" && typeof d.height === "number"
     ? { canvas: d.canvas as Record<string, unknown>, width: d.width, height: d.height }
@@ -166,11 +167,11 @@ export async function getMyOrder(orderId: string) {
       paymentProvider: orders.paymentProvider,
       paymentMethod: orders.paymentMethod,
       paymentRef: orders.paymentRef,
-      refundedAt: sql<Date | null>`(select max(${payments.completedAt}) from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.kind} = 'refund' and ${payments.status} = 'success')`.mapWith(payments.completedAt),
+      refundedAt: sql<Date | null>`(select max(${payments.completedAt}) from ${payments} where ${payments.orderId} = ${q(orders.id)} and ${payments.kind} = 'refund' and ${payments.status} = 'success')`.mapWith(payments.completedAt),
       templateName: templates.name,
       templateThumb: templates.thumbnailUrl,
-      cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
-      liveSlug: sql<string | null>`(select ${cards.slug} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
+      cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${q(orders.id)} limit 1)`,
+      liveSlug: sql<string | null>`(select ${cards.slug} from ${cards} where ${cards.orderId} = ${q(orders.id)} limit 1)`,
     })
     .from(orders)
     .leftJoin(packages, eq(packages.id, orders.packageId))

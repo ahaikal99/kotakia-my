@@ -2,45 +2,23 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 import { LogOut } from "lucide-react";
 import { adminMenu, type MenuItem } from "@/lib/admin-menu";
 import { logout } from "@/lib/auth-actions";
 import { Logo } from "./logo";
 
-export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const pathname = usePathname();
-
+export function Sidebar({ onNavigate, badges }: { onNavigate?: () => void; badges?: Record<string, number> }) {
   return (
     <div className="flex h-full flex-col bg-ink text-white/70">
       <div className="px-6 py-6">
         <Logo size={36} tone="light" />
       </div>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
-        {adminMenu.map((group) => (
-          <div key={group.title}>
-            <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
-              {group.title}
-            </p>
-            <ul className="space-y-0.5">
-              {group.items.map((item) => (
-                <li key={item.label}>
-                  <NavItem
-                    item={item}
-                    active={
-                      !!item.href &&
-                      (item.href === "/admin"
-                        ? pathname === "/admin"
-                        : pathname.startsWith(item.href))
-                    }
-                    onNavigate={onNavigate}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </nav>
+      {/* usePathname perlu dalam Suspense untuk laluan dinamik; sandaran tanpa item aktif */}
+      <Suspense fallback={<NavList pathname="" badges={badges} onNavigate={onNavigate} />}>
+        <ActiveNav badges={badges} onNavigate={onNavigate} />
+      </Suspense>
 
       <div className="border-t border-white/10 p-3">
         <form action={logout}>
@@ -54,6 +32,40 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </form>
       </div>
     </div>
+  );
+}
+
+function ActiveNav(props: { onNavigate?: () => void; badges?: Record<string, number> }) {
+  return <NavList pathname={usePathname()} {...props} />;
+}
+
+function NavList({ pathname, onNavigate, badges }: { pathname: string; onNavigate?: () => void; badges?: Record<string, number> }) {
+  return (
+    <nav className="flex-1 space-y-6 overflow-y-auto px-3 pb-6">
+      {adminMenu.map((group) => (
+        <div key={group.title}>
+          <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[0.2em] text-white/35">
+            {group.title}
+          </p>
+          <ul className="space-y-0.5">
+            {group.items.map((item) => (
+              <li key={item.label}>
+                <NavItem
+                  item={item.href && badges?.[item.href] ? { ...item, badge: String(badges[item.href]) } : item}
+                  active={
+                    !!item.href &&
+                    (item.href === "/admin"
+                      ? pathname === "/admin"
+                      : pathname.startsWith(item.href))
+                  }
+                  onNavigate={onNavigate}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
   );
 }
 

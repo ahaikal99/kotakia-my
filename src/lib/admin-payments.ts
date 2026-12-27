@@ -1,9 +1,11 @@
 import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
+import { q } from "@/db/sql";
 import { db } from "@/db";
 import { cards, orders, payments, users } from "@/db/schema";
 import { requireAdmin } from "./auth";
 import { dummyAllowed } from "./payments";
+
 
 // Senarai transaksi terkini (bayaran & pulangan) untuk menu Pembayaran
 export async function listPayments(limit = 1000) {
@@ -27,9 +29,9 @@ export async function listPayments(limit = 1000) {
       packageName: orders.packageName,
       customerName: users.name,
       customerEmail: users.email,
-      actorName: sql<string | null>`(select u.name from ${users} u where u.id = ${payments.actorId})`,
-      cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
-      cardPublished: sql<boolean | null>`(select ${cards.isPublished} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
+      actorName: sql<string | null>`(select u.name from ${users} u where u.id = ${q(payments.actorId)})`,
+      cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${q(orders.id)} limit 1)`,
+      cardPublished: sql<boolean | null>`(select ${cards.isPublished} from ${cards} where ${cards.orderId} = ${q(orders.id)} limit 1)`,
     })
     .from(payments)
     .innerJoin(orders, eq(orders.id, payments.orderId))
@@ -53,7 +55,7 @@ export async function listAwaitingBank() {
       customerEmail: users.email,
       customerPhone: users.phone,
       createdAt: orders.createdAt,
-      requestedAt: sql<Date>`coalesce((select max(${payments.createdAt}) from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.status} = 'pending'), ${orders.updatedAt})`.mapWith(orders.updatedAt),
+      requestedAt: sql<Date>`coalesce((select max(${payments.createdAt}) from ${payments} where ${payments.orderId} = ${q(orders.id)} and ${payments.status} = 'pending'), ${orders.updatedAt})`.mapWith(orders.updatedAt),
     })
     .from(orders)
     .innerJoin(users, eq(users.id, orders.userId))

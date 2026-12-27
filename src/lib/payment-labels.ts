@@ -13,6 +13,7 @@ export const PAY_METHOD: Record<string, string> = {
   kad: "Kad debit / kredit",
   ewallet: "e-Dompet",
   bank: "Pindahan bank",
+  manual: "Manual (pentadbir)",
 };
 
 export const PAY_PROVIDER: Record<string, string> = {

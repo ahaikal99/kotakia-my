@@ -57,6 +57,13 @@
       "when": 1798360451558,
       "tag": "0007_hard_dakota_north",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798361235016,
+      "tag": "0008_woozy_nitro",
+      "breakpoints": true
     }
   ]
 }

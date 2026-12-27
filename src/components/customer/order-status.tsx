@@ -20,4 +20,5 @@ export const METHOD_LABEL: Record<string, string> = {
   kad: "Kad debit / kredit",
   ewallet: "e-Dompet",
   bank: "Pindahan bank",
+  manual: "Bayaran manual",
 };

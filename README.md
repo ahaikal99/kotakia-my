@@ -126,3 +126,20 @@ Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-sc
 - **Menunggu pengesahan**: pindahan bank daripada pelanggan. Sahkan dengan rujukan bank untuk mengaktifkan kad, atau tolak dengan sebab.
 - **Tetapan**: kaedah yang dipaparkan kepada pelanggan (FPX, kad, e-Dompet, pindahan bank) dan maklumat akaun bank.
 - **Eksport CSV**: `/admin/pembayaran/transaksi.csv` (pulangan bernilai negatif).
+
+## Menu admin (data sebenar)
+
+Semua menu admin membaca terus dari database (`src/lib/admin-data.ts`, tindakan dalam `src/lib/admin-actions.ts`). Tiada lagi data contoh.
+
+- **Dashboard**: hasil bersih bulan ini (bayaran tolak pulangan, zon masa KL), pesanan dibayar, kad diterbitkan, pelanggan baharu, carta 12 bulan, pesanan terkini, template popular dan majlis akan datang.
+- **Pesanan**: senarai dengan tapisan status/pakej/tarikh dan eksport CSV. Butiran pesanan membolehkan admin tandakan dibayar secara manual (tunai/pindahan, kad diaktifkan automatik), batalkan dengan sebab, pulangkan wang, simpan nota dalaman dan cetak resit.
+- **Pakej & Harga**: cipta, sunting, salin, padam (hanya jika tiada pesanan), hidup/matikan jualan. Sekurang-kurangnya satu pakej mesti dijual. Perubahan terus dipaparkan di landing page.
+- **Senarai Pelanggan**: carian (`?cari=`), perbelanjaan, kad dan pesanan. Sekat akaun akan melog keluar pelanggan. Eksport CSV.
+- **Kad Aktif**: status (aktif / tidak diterbitkan / majlis berlalu / tamat tempoh), statistik RSVP dan ucapan, terbit atau nyahterbit.
+- **RSVP**: semua respons, padam dan eksport CSV (`/admin/rsvp/tetamu.csv?kad=<id>`).
+- **Ucapan Tetamu**: luluskan, sembunyikan, abaikan laporan atau padam.
+- Lencana menu sisi mengira pesanan menunggu, pindahan bank menunggu pengesahan dan ucapan dilaporkan.
+
+Migrasi `0008` menambah `orders.admin_note`. Jalankan `npm run db:migrate`.
+
+> Subquery berkorelasi dalam Drizzle: gunakan `q(table.column)` dari `src/db/sql.ts` untuk lajur luar. Drizzle menggugurkan nama jadual pada pertanyaan tanpa join, jadi `"id"` akan tersalah rujuk jadual dalam.

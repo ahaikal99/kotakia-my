@@ -132,6 +132,7 @@ export const orders = pgTable("orders", {
   paymentRef: text("payment_ref"),
   paidAt: timestamp("paid_at", { withTimezone: true }),
   cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+  adminNote: text("admin_note"), // nota dalaman pentadbir (tidak dilihat pelanggan)
   ...timestamps,
 });
 

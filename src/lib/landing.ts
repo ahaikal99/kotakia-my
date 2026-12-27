@@ -1,6 +1,7 @@
 import "server-only";
 import { cacheLife, cacheTag } from "next/cache";
 import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { q } from "@/db/sql";
 import { db } from "@/db";
 import { cards, templateCategories, templates } from "@/db/schema";
 import { FIELDS } from "@/components/editor/constants";
@@ -37,7 +38,7 @@ export async function getLandingData() {
       .select({
         name: templateCategories.name,
         slug: templateCategories.slug,
-        n: sql<number>`(select count(*)::int from ${templates} where ${templates.categoryId} = ${templateCategories.id} and ${templates.status} = 'published')`,
+        n: sql<number>`(select count(*)::int from ${templates} where ${templates.categoryId} = ${q(templateCategories.id)} and ${templates.status} = 'published')`,
       })
       .from(templateCategories)
       .where(eq(templateCategories.isActive, true))
