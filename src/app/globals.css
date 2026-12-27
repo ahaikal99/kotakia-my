@@ -212,3 +212,12 @@ html:has(.lp-rise) { scroll-behavior: smooth; }
   .lp-rise, .lp-float { animation: none; }
   html:has(.lp-rise) { scroll-behavior: auto; }
 }
+
+/* ---------- Cetak resit ---------- */
+/* Header & menu akaun guna kelas print:hidden; di sini hanya latar & jarak */
+@media print {
+  @page { margin: 16mm; }
+  body { background: #fff !important; }
+  body:has(.receipt) main { padding: 0 !important; max-width: none !important; }
+  body:has(.receipt) .min-h-screen { background: #fff !important; padding: 0 !important; }
+}

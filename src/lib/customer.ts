@@ -125,12 +125,61 @@ export type MyCardDetail = NonNullable<Awaited<ReturnType<typeof getMyCard>>>;
 export async function listMyOrders() {
   const me = await requireCustomer();
   return db
-    .select({ id: orders.id, amountCents: orders.amountCents, status: orders.status, createdAt: orders.createdAt, paidAt: orders.paidAt, packageName: packages.name })
+    .select({
+      id: orders.id,
+      orderNo: orders.orderNo,
+      amountCents: orders.amountCents,
+      status: orders.status,
+      createdAt: orders.createdAt,
+      paidAt: orders.paidAt,
+      packageName: sql<string | null>`coalesce(${orders.packageName}, ${packages.name})`,
+      cardTitle: orders.cardTitle,
+      templateName: templates.name,
+    })
     .from(orders)
     .leftJoin(packages, eq(packages.id, orders.packageId))
+    .leftJoin(templates, eq(templates.id, orders.templateId))
     .where(eq(orders.userId, me.id))
     .orderBy(desc(orders.createdAt));
 }
+
+export async function getMyOrder(orderId: string) {
+  const me = await requireCustomer();
+  if (!uuid.test(orderId)) return null;
+  const [o] = await db
+    .select({
+      id: orders.id,
+      orderNo: orders.orderNo,
+      status: orders.status,
+      createdAt: orders.createdAt,
+      paidAt: orders.paidAt,
+      cancelledAt: orders.cancelledAt,
+      packageName: sql<string | null>`coalesce(${orders.packageName}, ${packages.name})`,
+      activeDays: packages.activeDays,
+      maxGuests: packages.maxGuests,
+      cardSlug: orders.cardSlug,
+      cardTitle: orders.cardTitle,
+      subtotalCents: orders.subtotalCents,
+      taxRate: orders.taxRate,
+      taxCents: orders.taxCents,
+      amountCents: orders.amountCents,
+      paymentProvider: orders.paymentProvider,
+      paymentMethod: orders.paymentMethod,
+      paymentRef: orders.paymentRef,
+      templateName: templates.name,
+      templateThumb: templates.thumbnailUrl,
+      cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
+      liveSlug: sql<string | null>`(select ${cards.slug} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,
+    })
+    .from(orders)
+    .leftJoin(packages, eq(packages.id, orders.packageId))
+    .leftJoin(templates, eq(templates.id, orders.templateId))
+    .where(and(eq(orders.id, orderId), eq(orders.userId, me.id)));
+  if (!o) return null;
+  const [buyer] = await db.select({ name: users.name, email: users.email, phone: users.phone }).from(users).where(eq(users.id, me.id));
+  return { ...o, buyer };
+}
+export type MyOrder = NonNullable<Awaited<ReturnType<typeof getMyOrder>>>;
 
 export async function getMyProfile() {
   const me = await requireCustomer();

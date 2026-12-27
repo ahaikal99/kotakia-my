@@ -8,6 +8,7 @@ import {
   jsonb,
   timestamp,
   index,
+  pgSequence,
 } from "drizzle-orm/pg-core";
 import type { CardDetails } from "@/lib/card-schema";
 
@@ -89,26 +90,48 @@ export const templates = pgTable(
 // ---------- Pakej & pesanan ----------
 export const packages = pgTable("packages", {
   id: uuid("id").primaryKey().defaultRandom(),
+  slug: text("slug").unique(), // cth: asas, premium, bisnes
   name: text("name").notNull(),
+  tagline: text("tagline").notNull().default(""),
   priceCents: integer("price_cents").notNull(), // RM 49.00 = 4900
+  comparePriceCents: integer("compare_price_cents"), // harga asal (dicoret)
+  activeDays: integer("active_days").notNull().default(90), // tempoh kad aktif
+  maxGuests: integer("max_guests"), // null = tanpa had
+  premiumTemplates: boolean("premium_templates").default(false).notNull(),
+  featured: boolean("featured").default(false).notNull(),
+  sortOrder: integer("sort_order").default(0).notNull(),
   features: jsonb("features").$type<string[]>().notNull().default([]),
   isActive: boolean("is_active").default(true).notNull(),
   ...timestamps,
 });
 
-export const orderStatus = pgEnum("order_status", ["pending", "paid", "failed", "refunded"]);
+export const orderStatus = pgEnum("order_status", ["pending", "paid", "failed", "refunded", "cancelled"]);
+// Nombor pesanan berturutan (dipaparkan dengan prefix dari Tetapan, cth: KTK-10001)
+export const orderNoSeq = pgSequence("order_no_seq", { startWith: 10001 });
 
 export const orders = pgTable("orders", {
   id: uuid("id").primaryKey().defaultRandom(),
   userId: uuid("user_id")
     .references(() => users.id, { onDelete: "cascade" })
     .notNull(),
+  orderNo: text("order_no").unique(),
   packageId: uuid("package_id").references(() => packages.id),
-  amountCents: integer("amount_cents").notNull(),
+  templateId: uuid("template_id").references(() => templates.id, { onDelete: "set null" }),
+  // Pautan & tajuk kad yang akan dicipta selepas bayaran berjaya
+  cardSlug: text("card_slug"),
+  cardTitle: text("card_title"),
+  // Salinan nama & harga pakej semasa pesanan (resit kekal betul walaupun pakej diubah)
+  packageName: text("package_name"),
+  subtotalCents: integer("subtotal_cents").notNull().default(0),
+  taxRate: integer("tax_rate_bp").notNull().default(0), // mata asas: 600 = 6%
+  taxCents: integer("tax_cents").notNull().default(0),
+  amountCents: integer("amount_cents").notNull(), // jumlah dibayar
   status: orderStatus("status").default("pending").notNull(),
-  paymentProvider: text("payment_provider"), // toyyibpay / billplz
+  paymentProvider: text("payment_provider"), // dummy / toyyibpay / billplz
+  paymentMethod: text("payment_method"), // fpx / kad / ewallet
   paymentRef: text("payment_ref"),
   paidAt: timestamp("paid_at", { withTimezone: true }),
+  cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
   ...timestamps,
 });
 

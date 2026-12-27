@@ -189,7 +189,8 @@ export default async function Home() {
             {data.templates.length > 0 ? (
               <div className="mt-14 grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 lg:grid-cols-4">
                 {data.templates.map((t) => (
-                  <figure key={t.id} className="group">
+                  <Link key={t.id} href={`/akaun/tempah/${t.id}`} className="group block" aria-label={`Tempah template ${t.name}`}>
+                  <figure>
                     <div className="relative aspect-[9/16] overflow-clip rounded-3xl bg-gold-50 shadow-lg ring-1 shadow-gold-900/10 ring-line">
                       {t.thumb || t.preview ? (
                         <TemplatePreview preview={t.preview} thumb={t.thumb} fonts={data.fonts} sample={data.sample} alt={`Template ${t.name}`} className="size-full" />
@@ -207,6 +208,7 @@ export default async function Home() {
                       {t.category && <p className="text-sm text-muted">{t.category}</p>}
                     </figcaption>
                   </figure>
+                  </Link>
                 ))}
               </div>
             ) : (
@@ -258,14 +260,14 @@ export default async function Home() {
                       </li>
                     ))}
                   </ul>
-                  <a
-                    href={order(`pakej ${p.name}`)}
+                  <Link
+                    href="/akaun/tempah"
                     className={`mt-9 rounded-full px-6 py-3.5 text-center text-sm font-semibold transition ${
                       p.featured ? "bg-gold-400 text-ink hover:bg-gold-300" : "bg-ink text-white hover:bg-ink-soft"
                     }`}
                   >
                     Pilih {p.name}
-                  </a>
+                  </Link>
                 </div>
               ))}
             </div>
@@ -295,11 +297,11 @@ export default async function Home() {
           <div className="relative mx-auto max-w-6xl overflow-clip rounded-[2rem] bg-gradient-to-br from-gold-500 via-gold-600 to-gold-800 px-8 py-16 text-center text-white sm:px-16">
             <div aria-hidden className="pointer-events-none absolute -top-24 -right-24 size-80 rounded-full bg-white/10 blur-2xl" />
             <h2 className="relative font-serif text-4xl font-semibold text-balance sm:text-5xl">Sedia untuk kongsi berita gembira?</h2>
-            <p className="relative mx-auto mt-4 max-w-xl text-white/85">Hubungi kami dan kad jemputan anda boleh siap hari ini juga.</p>
+            <p className="relative mx-auto mt-4 max-w-xl text-white/85">Daftar percuma, pilih template, dan kad jemputan anda boleh aktif hari ini juga.</p>
             <div className="relative mt-9 flex flex-wrap justify-center gap-3">
-              <a href={order()} className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-gold-800 transition hover:bg-gold-50">
+              <Link href="/akaun/tempah" className="inline-flex items-center gap-2 rounded-full bg-white px-7 py-3.5 text-sm font-semibold text-gold-800 transition hover:bg-gold-50">
                 <Send className="size-4" /> Tempah kad sekarang
-              </a>
+              </Link>
               {demoHref && (
                 <Link href={demoHref} className="inline-flex items-center gap-2 rounded-full border border-white/40 px-7 py-3.5 text-sm font-semibold transition hover:bg-white/10">
                   <Play className="size-4" /> Lihat demo
@@ -365,7 +367,7 @@ function Header({ brand, orderHref }: { brand: string; orderHref: string }) {
                 Daftar
               </Link>
               <a href={orderHref} className="mt-1 block rounded-xl border border-line px-4 py-2.5 text-center text-sm font-semibold">
-                Tempah kad
+                Hubungi kami
               </a>
             </div>
           </details>

@@ -16,7 +16,7 @@ export function CustomerShell({ user, children }: { user: { name: string; email:
 
   return (
     <div className="min-h-screen bg-cream pb-24 md:pb-0">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/90 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b print:hidden border-line bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
           <Link href="/akaun" className="flex items-center gap-2.5">
             <Image src="/kotakia-logo.png" alt="" width={32} height={32} priority />

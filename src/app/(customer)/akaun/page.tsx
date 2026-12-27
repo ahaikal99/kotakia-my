@@ -3,14 +3,16 @@ import { ArrowRight, CheckCircle2, MessageCircleHeart, Users, XCircle } from "lu
 import { Card, CardHeader, Pill, SummaryTile } from "@/components/admin/card";
 import { PreviewFonts } from "@/components/landing/template-preview";
 import { CardTile, EmptyCards } from "@/components/customer/card-bits";
-import { contactLink, listMyCards, previewValues, recentActivity, requireCustomer } from "@/lib/customer";
+import { CreditCard } from "lucide-react";
+import { listMyCards, listMyOrders, previewValues, recentActivity, requireCustomer } from "@/lib/customer";
+import { fmtRM2 } from "@/lib/packages";
 import { fontsFor } from "@/lib/design-fonts";
 import { fmtDateTime } from "@/lib/format";
 
 export default async function AccountHome({ searchParams }: PageProps<"/akaun">) {
-  const [me, cards, activity, sp] = await Promise.all([requireCustomer(), listMyCards(), recentActivity(), searchParams]);
+  const [me, cards, activity, orders, sp] = await Promise.all([requireCustomer(), listMyCards(), recentActivity(), listMyOrders(), searchParams]);
   const fonts = await fontsFor(cards.flatMap((c) => (c.preview ? [c.preview.canvas] : [])));
-  const orderHref = await contactLink(`Salam, saya ${me.name} (${me.email}) ingin menempah kad jemputan digital.`);
+  const unpaid = orders.filter((o) => o.status === "pending" || o.status === "failed");
   const first = me.name.split(/\s+/)[0];
   const live = cards.filter((c) => c.state === "live").length;
   const pax = cards.reduce((n, c) => n + c.pax, 0);
@@ -31,6 +33,22 @@ export default async function AccountHome({ searchParams }: PageProps<"/akaun">)
         <p className="mt-1 text-sm text-muted">Ini ringkasan kad jemputan dan tetamu anda.</p>
       </div>
 
+      {unpaid.map((o) => (
+        <Link
+          key={o.id}
+          href={`/akaun/pesanan/${o.id}/bayar`}
+          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-900 ring-1 ring-amber-200 transition hover:bg-amber-100"
+        >
+          <span className="flex items-center gap-2">
+            <CreditCard className="size-5 shrink-0" />
+            <span>
+              Pesanan <b className="font-mono">{o.orderNo}</b> ({o.cardTitle}) {o.status === "failed" ? "gagal dibayar" : "belum dibayar"}
+            </span>
+          </span>
+          <span className="font-semibold">Bayar {fmtRM2(o.amountCents)} →</span>
+        </Link>
+      ))}
+
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
         <SummaryTile label="Kad aktif" value={String(live)} note={`${cards.length} kad keseluruhan`} />
         <SummaryTile label="Tetamu hadir" value={pax.toLocaleString("ms-MY")} note="Jumlah orang dari RSVP" />
@@ -38,7 +56,7 @@ export default async function AccountHome({ searchParams }: PageProps<"/akaun">)
       </div>
 
       {cards.length === 0 ? (
-        <EmptyCards orderHref={orderHref} />
+        <EmptyCards />
       ) : (
         <section>
           <div className="mb-4 flex items-end justify-between">

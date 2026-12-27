@@ -43,6 +43,13 @@
       "when": 1798346860853,
       "tag": "0005_shallow_sumo",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798356729432,
+      "tag": "0006_cooing_norrin_radd",
+      "breakpoints": true
     }
   ]
 }

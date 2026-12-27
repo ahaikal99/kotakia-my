@@ -6,7 +6,7 @@ import { cards, templateCategories, templates } from "@/db/schema";
 import { FIELDS } from "@/components/editor/constants";
 import { fontsFor } from "./design-fonts";
 import type { StoredDesign } from "./templates";
-import { plans } from "./admin-mock";
+import { durationLabel, listActivePackages } from "./packages";
 import { readSettings } from "./settings";
 import { LANDING_TAG } from "./landing-tag";
 
@@ -18,7 +18,7 @@ export async function getLandingData() {
   cacheTag(LANDING_TAG);
   cacheLife("hours");
 
-  const [tpl, cats, settings, demo] = await Promise.all([
+  const [tpl, cats, settings, demo, pkgs] = await Promise.all([
     db
       .select({
         id: templates.id,
@@ -49,6 +49,7 @@ export async function getLandingData() {
       .innerJoin(templates, eq(templates.id, cards.templateId))
       .where(and(eq(cards.slug, DEMO_SLUG), eq(templates.status, "published")))
       .limit(1),
+    listActivePackages(),
   ]);
 
   // Design halaman utama sahaja (untuk dilukis dengan nilai contoh di pelayar)
@@ -75,10 +76,16 @@ export async function getLandingData() {
     fonts: fontList,
     sample: Object.fromEntries(FIELDS.map((f) => [f.key, f.sample])) as Record<string, string>,
     categories: cats,
-    // Hanya medan awam (jumlah jualan tidak didedahkan)
-    plans: plans
-      .filter((p) => p.active)
-      .map((p) => ({ id: p.id, name: p.name, tagline: p.tagline, price: p.price, comparePrice: p.comparePrice, duration: p.duration, featured: p.featured, features: p.features })),
+    plans: pkgs.map((p) => ({
+      id: p.id,
+      name: p.name,
+      tagline: p.tagline,
+      price: p.priceCents / 100,
+      comparePrice: p.comparePriceCents ? p.comparePriceCents / 100 : undefined,
+      duration: `Aktif ${durationLabel(p.activeDays)}`,
+      featured: p.featured,
+      features: p.features,
+    })),
     demo: demo.length ? { slug: DEMO_SLUG, templateId: demo[0].id } : null,
     contact: {
       whatsapp: wa.length >= 10 ? `https://wa.me/${wa}` : null,

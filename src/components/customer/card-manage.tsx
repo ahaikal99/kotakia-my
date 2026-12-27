@@ -57,13 +57,13 @@ export function SharePanel({ slug, title, published }: { slug: string; title: st
         <label htmlFor="guest-name" className="flex items-center gap-2 text-sm font-medium">
           <UserRound className="size-4 text-gold-600" /> Pautan khas dengan nama tetamu
         </label>
-        <p className="mt-1 text-xs text-muted">Nama tetamu dipaparkan pada sampul kad, cth: &quot;Kepada Encik Ali &amp; Keluarga&quot;.</p>
+        <p className="mt-1 text-xs text-muted">Nama tetamu dipaparkan pada sampul kad, selepas perkataan &quot;Kepada&quot;.</p>
         <input
           id="guest-name"
           value={guest}
           maxLength={60}
           onChange={(e) => setGuest(e.target.value)}
-          placeholder="Encik Ali & Keluarga"
+          placeholder="Nama tetamu"
           className="mt-3 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:border-gold-400 focus:ring-4 focus:ring-gold-100"
         />
         <div className="mt-3 flex flex-wrap gap-2">

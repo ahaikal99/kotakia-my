@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Mail, Receipt, UserRound } from "lucide-react";
+import { Home, Mail, PlusCircle, Receipt, UserRound } from "lucide-react";
 
 const NAV = [
   { href: "/akaun", label: "Utama", icon: Home, exact: true },
   { href: "/akaun/kad", label: "Kad Saya", icon: Mail },
+  { href: "/akaun/tempah", label: "Tempah", icon: PlusCircle },
   { href: "/akaun/pesanan", label: "Pesanan", icon: Receipt },
   { href: "/akaun/profil", label: "Profil", icon: UserRound },
 ];
@@ -21,7 +22,7 @@ export function NavLinks({ variant, active }: { variant: "top" | "bottom"; activ
   const render = (path: string) => {
     const on = (n: (typeof NAV)[number]) => (n.exact ? path === n.href : path === n.href || path.startsWith(`${n.href}/`));
     return variant === "top" ? (
-      <nav aria-label="Akaun" className="hidden items-center gap-1 md:flex">
+      <nav aria-label="Akaun" className="hidden items-center gap-1 md:flex print:hidden">
         {NAV.map((n) => (
           <Link
             key={n.href}
@@ -34,8 +35,8 @@ export function NavLinks({ variant, active }: { variant: "top" | "bottom"; activ
         ))}
       </nav>
     ) : (
-      <nav aria-label="Akaun (telefon)" className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
-        <div className="grid grid-cols-4">
+      <nav aria-label="Akaun (telefon)" className="fixed inset-x-0 bottom-0 z-30 border-t print:hidden border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md md:hidden">
+        <div className="grid grid-cols-5">
           {NAV.map((n) => (
             <Link
               key={n.href}

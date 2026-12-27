@@ -109,3 +109,13 @@ Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-sc
 - `/akaun`: Utama (ringkasan, RSVP & ucapan terkini), **Kad Saya**, butiran kad (pautan kongsi, pautan nama tetamu, WhatsApp, papar/sembunyi ucapan, senarai RSVP + CSV), sunting kad, **Pesanan**, **Profil** (maklumat & tukar kata laluan).
 - Setiap pertanyaan & action ditapis dengan `userId` pelanggan (`src/lib/customer.ts`, `src/lib/customer-actions.ts`). Proxy melencong `/akaun` tanpa sesi ke `/log-masuk`.
 - Akaun admin tidak boleh log masuk di `/log-masuk`, dan pelanggan tidak boleh masuk `/admin`.
+
+## Tempahan & bayaran (pelanggan)
+1. `/akaun/tempah`: pilih template (tapis kategori). `/akaun/tempah/[id]`: pilih pakej, nama majlis dan pautan kad (disemak secara langsung).
+   Template premium memerlukan pakej yang ada `premium_templates`.
+2. Pesanan dicipta dengan nombor berturutan (prefix dari Tetapan, cth: KTK-10001) dan SST dari Tetapan.
+3. `/akaun/pesanan/[id]/bayar` → `/gerbang`: **gerbang simulasi** (Luluskan / Gagalkan / Batal). Tiada maklumat bank atau kad diminta.
+   Bayaran berjaya: pesanan `paid` dan kad dicipta serta diterbitkan (sekali sahaja, dalam transaksi).
+4. `/akaun/pesanan/[id]`: status, garis masa, cuba bayar semula, batal pesanan. `/resit`: resit rasmi, butang **Cetak / simpan PDF**.
+- Had tetamu pakej (`packages.max_guests`) dikuatkuasakan semasa RSVP.
+- **Produksi:** tetapkan `PAYMENT_MODE=live` untuk mematikan bayaran simulasi, kemudian sambungkan ToyyibPay/Billplz.

@@ -21,7 +21,9 @@ export default async function EditCardPage({ params }: PageProps<"/akaun/kad/[id
     .filter((k) => k !== "nama_tetamu")
     .map((k) => {
       const f = FIELDS.find((x) => x.key === k);
-      return { key: k, label: f?.label ?? human(k), placeholder: f?.sample ?? "" };
+      const label = f?.label ?? human(k);
+      // Medan nama: tiada contoh nama orang sebagai placeholder
+      return { key: k, label, placeholder: k.startsWith("nama_") ? `Masukkan ${label.toLowerCase()}` : (f?.sample ?? "") };
     });
 
   return (

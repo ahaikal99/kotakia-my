@@ -56,7 +56,7 @@ export function CardTile({ card, fonts, values }: { card: MyCard; fonts: FontLik
   );
 }
 
-export function EmptyCards({ orderHref }: { orderHref: string }) {
+export function EmptyCards() {
   return (
     <div className="rounded-3xl border border-dashed border-gold-300 bg-white px-6 py-14 text-center">
       <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-gold-50 text-gold-600 ring-1 ring-gold-100">
@@ -64,15 +64,15 @@ export function EmptyCards({ orderHref }: { orderHref: string }) {
       </span>
       <h2 className="mt-5 font-serif text-3xl font-semibold">Belum ada kad jemputan</h2>
       <p className="mx-auto mt-2 max-w-md text-sm text-muted">
-        Pilih template dan pakej yang sesuai. Selepas tempahan disahkan, kad anda akan muncul di sini dan boleh terus dikongsi.
+        Pilih template dan pakej yang sesuai. Selepas bayaran, kad anda terus aktif di sini dan boleh dikongsi.
       </p>
       <div className="mt-7 flex flex-wrap justify-center gap-3">
-        <Link href="/#template" className="rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white hover:bg-ink-soft">
-          Lihat template
+        <Link href="/akaun/tempah" className="rounded-xl bg-ink px-5 py-3 text-sm font-semibold text-white hover:bg-ink-soft">
+          Tempah kad sekarang
         </Link>
-        <a href={orderHref} className="rounded-xl border border-line bg-white px-5 py-3 text-sm font-semibold hover:border-gold-300">
-          Tempah kad
-        </a>
+        <Link href="/#harga" className="rounded-xl border border-line bg-white px-5 py-3 text-sm font-semibold hover:border-gold-300">
+          Lihat harga
+        </Link>
       </div>
     </div>
   );

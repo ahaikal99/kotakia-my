@@ -233,7 +233,7 @@ function AdminForm({ admin, onClose }: { admin: Admin | null; onClose: () => voi
     >
       <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); submit(); }}>
         <Field label="Nama penuh">
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="cth: Siti Aminah" className={inputCls} />
+          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama penuh" className={inputCls} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Nama pengguna" hint="Untuk log masuk. Huruf kecil sahaja.">
@@ -242,12 +242,12 @@ function AdminForm({ admin, onClose }: { admin: Admin | null; onClose: () => voi
               onChange={(e) => setUsername(e.target.value.toLowerCase().replace(/\s/g, ""))}
               autoComplete="off"
               autoCapitalize="none"
-              placeholder="siti"
+              placeholder="nama.pengguna"
               className={`${inputCls} font-mono`}
             />
           </Field>
           <Field label="Emel">
-            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="siti@kotakia.my" className={inputCls} />
+            <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nama@kotakia.my" className={inputCls} />
           </Field>
         </div>
         {!admin && (

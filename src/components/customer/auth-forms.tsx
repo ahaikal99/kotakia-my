@@ -125,7 +125,7 @@ export function RegisterForm() {
   return (
     <form action={action} className="mt-8 space-y-4" noValidate>
       <Field id="name" label="Nama penuh" icon={User}>
-        <input id="name" name="name" autoComplete="name" autoFocus required defaultValue={f?.name} placeholder="Nur Najihah binti Hamid" className={inputCls} />
+        <input id="name" name="name" autoComplete="name" autoFocus required defaultValue={f?.name} placeholder="Nama penuh anda" className={inputCls} />
       </Field>
       <Field id="email" label="Emel" icon={Mail}>
         <input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} required defaultValue={f?.email} placeholder="nama@contoh.com" className={inputCls} />

@@ -64,6 +64,17 @@ export async function submitRsvp(slug: string, input: z.input<typeof rsvpSchema>
     .select({ id: rsvps.id })
     .from(rsvps)
     .where(and(eq(rsvps.cardId, card.id), eq(rsvps.phone, p.data.phone)));
+
+  // Had tetamu ikut pakej yang dibeli (null = tanpa had)
+  if (pax > 0) {
+    const [{ max, used }] = await db.execute<{ max: number | null; used: number }>(sql`
+      select (select p.max_guests from orders o join packages p on p.id = o.package_id join cards c on c.order_id = o.id where c.id = ${card.id}) as max,
+             coalesce((select sum(pax) from rsvps where card_id = ${card.id} and attending ${existing ? sql`and id <> ${existing.id}` : sql``}), 0)::int as used`);
+    if (max != null && used + pax > max) {
+      const left = Math.max(0, max - used);
+      return { ok: false, error: left ? `Maaf, hanya ${left} tempat lagi yang tinggal untuk majlis ini.` : "Maaf, had tetamu untuk majlis ini telah penuh." };
+    }
+  }
   if (existing) await db.update(rsvps).set(values).where(eq(rsvps.id, existing.id));
   else await db.insert(rsvps).values({ cardId: card.id, ...values });
 
