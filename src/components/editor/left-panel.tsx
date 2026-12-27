@@ -1,0 +1,586 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { FabricImage, type FabricObject } from "fabric";
+import {
+  Braces,
+  ChevronDown,
+  ChevronUp,
+  Circle as CircleIcon,
+  Diamond,
+  Eye,
+  EyeOff,
+  Frame,
+  ImagePlus,
+  Layers,
+  LayoutTemplate,
+  Lock,
+  LockOpen,
+  Minus,
+  PaintBucket,
+  Shapes,
+  Square,
+  SquareRoundCorner,
+  Star,
+  Triangle,
+  Type,
+  Upload,
+  Wallpaper,
+} from "lucide-react";
+import type { EditorApi } from "./editor";
+import { uploadAsset } from "@/lib/library-actions";
+import { BACKGROUNDS, CANVAS_SIZES, FIELDS } from "./constants";
+import {
+  applyLock,
+  detectFields,
+  makeField,
+  makeImage,
+  makeShape,
+  makeText,
+  objectLabel,
+  setBackground,
+  STARTERS,
+  type ShapeKind,
+  type TextKind,
+} from "./fabric-utils";
+
+type Tab = "template" | "teks" | "elemen" | "gambar" | "latar" | "medan" | "lapisan";
+
+const TABS: { id: Tab; label: string; icon: typeof Type }[] = [
+  { id: "template", label: "Template", icon: LayoutTemplate },
+  { id: "teks", label: "Teks", icon: Type },
+  { id: "elemen", label: "Elemen", icon: Shapes },
+  { id: "gambar", label: "Gambar", icon: ImagePlus },
+  { id: "latar", label: "Latar", icon: PaintBucket },
+  { id: "medan", label: "Medan", icon: Braces },
+  { id: "lapisan", label: "Lapisan", icon: Layers },
+];
+
+export function LeftPanel({ api }: { api: EditorApi }) {
+  const [tab, setTab] = useState<Tab>("template");
+
+  return (
+    <aside className="flex w-[340px] shrink-0 border-r border-line bg-white">
+      <nav className="flex w-[72px] shrink-0 flex-col items-center gap-1 border-r border-line bg-cream/60 py-3">
+        {TABS.map((t) => {
+          const Icon = t.icon;
+          const active = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-[10px] font-medium transition ${
+                active ? "bg-white text-ink shadow-sm ring-1 ring-line" : "text-muted hover:bg-white/70 hover:text-ink"
+              }`}
+            >
+              <Icon className={`size-5 ${active ? "text-gold-600" : ""}`} />
+              {t.label}
+            </button>
+          );
+        })}
+      </nav>
+      <div className="min-w-0 flex-1 overflow-y-auto p-4">
+        {tab === "template" && <TemplateTab api={api} />}
+        {tab === "teks" && <TextTab api={api} />}
+        {tab === "elemen" && <ElementsTab api={api} />}
+        {tab === "gambar" && <ImagesTab api={api} />}
+        {tab === "latar" && <BackgroundTab api={api} />}
+        {tab === "medan" && <FieldsTab api={api} />}
+        {tab === "lapisan" && <LayersTab api={api} />}
+      </div>
+    </aside>
+  );
+}
+
+function Heading({ children, sub }: { children: React.ReactNode; sub?: string }) {
+  return (
+    <div className="mb-3">
+      <h3 className="text-sm font-semibold">{children}</h3>
+      {sub && <p className="mt-0.5 text-xs text-muted">{sub}</p>}
+    </div>
+  );
+}
+
+// ---------- Template ----------
+function TemplateTab({ api }: { api: EditorApi }) {
+  return (
+    <div className="space-y-6">
+      <div>
+        <Heading sub="Mula dengan susun atur siap, kemudian ubah suai">Template permulaan</Heading>
+        <div className="grid grid-cols-2 gap-3">
+          {STARTERS.map((s) => (
+            <button key={s.id} type="button" onClick={() => api.loadStarter(s.id)} className="group text-left">
+              <div
+                className={`flex aspect-[9/14] items-center justify-center rounded-xl ${s.preview} ring-1 ring-line transition group-hover:ring-2 group-hover:ring-gold-400`}
+              >
+                <span className={`font-serif text-lg font-semibold ${s.id === "korporat" ? "text-gold-300" : "text-ink/70"}`}>
+                  {s.id === "blank" ? "+" : s.name.split(" ")[0]}
+                </span>
+              </div>
+              <p className="mt-1.5 text-xs font-medium">{s.name}</p>
+              <p className="text-[11px] text-muted">{s.desc}</p>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div>
+        <Heading sub="Saiz kanvas design">Saiz kad</Heading>
+        <div className="space-y-2">
+          {CANVAS_SIZES.map((s) => {
+            const active = api.size.id === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                onClick={() => !active && api.changeSize(s)}
+                className={`flex w-full items-center gap-3 rounded-xl border p-3 text-left transition ${
+                  active ? "border-gold-400 bg-gold-50" : "border-line hover:border-gold-300"
+                }`}
+              >
+                <span
+                  className="shrink-0 rounded-sm border-2 border-current text-gold-600"
+                  style={{ width: (s.width / s.height) * 28, height: 28 }}
+                />
+                <span>
+                  <span className="block text-sm font-medium">{s.label}</span>
+                  <span className="block text-[11px] text-muted">{s.note}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Teks ----------
+function TextTab({ api }: { api: EditorApi }) {
+  const W = api.size.width;
+  const items: { kind: TextKind; label: string; cls: string }[] = [
+    { kind: "heading", label: "Tambah tajuk", cls: "font-serif text-2xl font-bold" },
+    { kind: "subheading", label: "TAMBAH SUB TAJUK", cls: "text-xs font-semibold tracking-[0.25em]" },
+    { kind: "body", label: "Tambah teks biasa", cls: "text-sm" },
+    { kind: "script", label: "Tulisan Indah", cls: "text-3xl [font-family:'Great_Vibes',cursive]" },
+  ];
+  return (
+    <div>
+      <Heading sub="Klik untuk tambah, kemudian klik dua kali pada kanvas untuk edit">Teks</Heading>
+      <div className="space-y-2">
+        {items.map((i) => (
+          <button
+            key={i.kind}
+            type="button"
+            onClick={() => api.add(makeText(i.kind, W))}
+            className="flex w-full items-center rounded-xl border border-line px-4 py-3 text-left transition hover:border-gold-300 hover:bg-cream/50"
+          >
+            <span className={i.cls}>{i.label}</span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-5 rounded-xl bg-gold-50 p-3 text-xs leading-relaxed text-gold-800">
+        Untuk teks yang pelanggan perlu isi sendiri (nama, tarikh, lokasi), guna tab <b>Medan</b>.
+      </p>
+    </div>
+  );
+}
+
+// ---------- Elemen ----------
+function ElementsTab({ api }: { api: EditorApi }) {
+  const shapes: { kind: ShapeKind; label: string; icon: React.ReactNode }[] = [
+    { kind: "rect", label: "Segi empat", icon: <Square className="size-7" /> },
+    { kind: "rounded", label: "Bucu bulat", icon: <SquareRoundCorner className="size-7" /> },
+    { kind: "circle", label: "Bulatan", icon: <CircleIcon className="size-7" /> },
+    { kind: "triangle", label: "Segi tiga", icon: <Triangle className="size-7" /> },
+    { kind: "star", label: "Bintang", icon: <Star className="size-7" /> },
+    { kind: "diamond", label: "Berlian", icon: <Diamond className="size-7" /> },
+    { kind: "line", label: "Garisan", icon: <Minus className="size-7" /> },
+  ];
+  const decor: { kind: ShapeKind; label: string; icon: React.ReactNode }[] = [
+    { kind: "frame", label: "Bingkai", icon: <Frame className="size-7" /> },
+    {
+      kind: "arch",
+      label: "Gerbang",
+      icon: (
+        <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M5 21V10a7 7 0 0 1 14 0v11z" />
+        </svg>
+      ),
+    },
+    {
+      kind: "divider",
+      label: "Pembahagi",
+      icon: (
+        <svg viewBox="0 0 24 24" className="size-7" fill="none" stroke="currentColor" strokeWidth="1.6">
+          <path d="M2 12h7M15 12h7" />
+          <path d="m12 9 3 3-3 3-3-3z" fill="currentColor" />
+        </svg>
+      ),
+    },
+  ];
+  const grid = (list: typeof shapes) => (
+    <div className="grid grid-cols-3 gap-2">
+      {list.map((s) => (
+        <button
+          key={s.kind}
+          type="button"
+          onClick={() => api.add(makeShape(s.kind))}
+          className="flex aspect-square flex-col items-center justify-center gap-1.5 rounded-xl border border-line text-gold-600 transition hover:border-gold-300 hover:bg-cream/50"
+        >
+          {s.icon}
+          <span className="text-[11px] text-muted">{s.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+  return (
+    <div className="space-y-6">
+      <div>
+        <Heading>Bentuk</Heading>
+        {grid(shapes)}
+      </div>
+      <div>
+        <Heading sub="Hiasan biasa untuk kad jemputan">Bingkai & hiasan</Heading>
+        {grid(decor)}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Gambar ----------
+const KIND_LABEL: Record<string, string> = { hiasan: "Hiasan", bingkai: "Bingkai", latar: "Latar", ikon: "Ikon", foto: "Foto" };
+
+function ImagesTab({ api }: { api: EditorApi }) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [mode, setMode] = useState<"normal" | "bg">("normal");
+  const [kind, setKind] = useState("all");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const insert = async (url: string, asBg: boolean) => {
+    const W = api.size.width;
+    const H = api.size.height;
+    const img = await makeImage(url, W);
+    if (asBg) {
+      const s = Math.max(W / img.width, H / img.height);
+      img.set({ scaleX: s, scaleY: s, left: W / 2, top: H / 2, name: "Gambar latar" });
+      applyLock(img, true);
+      api.canvas.add(img);
+      api.canvas.sendObjectToBack(img);
+      api.canvas.requestRenderAll();
+      api.commit();
+    } else {
+      api.add(img);
+    }
+  };
+
+  // Muat naik ke pustaka aset (storan server), kemudian masukkan ke kanvas guna URL
+  const onFile = async (file: File | undefined) => {
+    setError(null);
+    if (!file) return;
+    setBusy(true);
+    const fd = new FormData();
+    fd.set("file", file);
+    fd.set("kind", mode === "bg" ? "latar" : "hiasan");
+    const dims = await new Promise<{ w: number; h: number } | null>((resolve) => {
+      const u = URL.createObjectURL(file);
+      const im = new window.Image();
+      im.onload = () => { resolve({ w: im.naturalWidth, h: im.naturalHeight }); URL.revokeObjectURL(u); };
+      im.onerror = () => { resolve(null); URL.revokeObjectURL(u); };
+      im.src = u;
+    });
+    if (dims) {
+      fd.set("width", String(dims.w));
+      fd.set("height", String(dims.h));
+    }
+    const r = await uploadAsset(fd);
+    setBusy(false);
+    if (!r.ok) return setError(r.error);
+    api.addAsset({ id: r.data.id, name: file.name.replace(/\.[^.]+$/, ""), kind: mode === "bg" ? "latar" : "hiasan", url: r.data.url });
+    await insert(r.data.url, mode === "bg");
+  };
+
+  const kinds = [...new Set(api.assets.map((a) => a.kind))];
+  const list = api.assets.filter((a) => kind === "all" || a.kind === kind);
+
+  return (
+    <div className="space-y-5">
+      <Heading sub="PNG, JPG, WEBP, SVG atau GIF. Maksimum 5MB. Disimpan ke pustaka aset.">Muat naik gambar</Heading>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/png,image/jpeg,image/webp,image/svg+xml,image/gif"
+        hidden
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <div className="grid grid-cols-2 gap-2">
+        {([["normal", "Gambar / hiasan", Upload], ["bg", "Gambar latar penuh", Wallpaper]] as const).map(([m, label, Icon]) => (
+          <button
+            key={m}
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setMode(m);
+              inputRef.current?.click();
+            }}
+            className="flex flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line px-3 py-5 text-xs font-medium text-muted transition hover:border-gold-300 hover:text-ink disabled:opacity-50"
+          >
+            <Icon className="size-5 text-gold-600" />
+            {busy && mode === m ? "Memuat naik..." : label}
+          </button>
+        ))}
+      </div>
+      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-700">{error}</p>}
+
+      <div>
+        <Heading sub="Klik untuk tambah. Aset jenis Latar dipasang sebagai latar penuh.">Pustaka aset ({api.assets.length})</Heading>
+        {kinds.length > 1 && (
+          <div className="mb-3 flex flex-wrap gap-1.5">
+            {["all", ...kinds].map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setKind(k)}
+                className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${kind === k ? "bg-ink text-white" : "bg-cream text-muted hover:text-ink"}`}
+              >
+                {k === "all" ? "Semua" : KIND_LABEL[k] ?? k}
+              </button>
+            ))}
+          </div>
+        )}
+        {list.length === 0 ? (
+          <p className="rounded-xl bg-cream p-4 text-center text-xs text-muted">
+            Pustaka kosong. Muat naik di sini atau di menu <b>Aset & Gambar</b>.
+          </p>
+        ) : (
+          <div className="grid grid-cols-3 gap-2">
+            {list.map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                title={a.name}
+                onClick={() => insert(a.url, a.kind === "latar")}
+                className="checker flex aspect-square items-center justify-center overflow-hidden rounded-lg p-1.5 ring-1 ring-line hover:ring-2 hover:ring-gold-400"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={a.url} alt={a.name} loading="lazy" className="max-h-full max-w-full object-contain" />
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- Latar ----------
+function BackgroundTab({ api }: { api: EditorApi }) {
+  const bg = api.canvas.backgroundColor;
+  const current = typeof bg === "string" ? bg : "#ffffff";
+  return (
+    <div className="space-y-5">
+      <div>
+        <Heading>Warna latar</Heading>
+        <label className="flex items-center gap-3 rounded-xl border border-line p-3 text-sm">
+          <input
+            type="color"
+            value={current.startsWith("#") && current.length === 7 ? current : "#ffffff"}
+            onChange={(e) => {
+              setBackground(api.canvas, e.target.value);
+              api.refresh();
+            }}
+            onBlur={api.commit}
+            className="size-9 cursor-pointer rounded-lg border-0 bg-transparent"
+          />
+          <span>
+            <span className="block font-medium">Warna sendiri</span>
+            <span className="font-mono text-xs text-muted">{typeof bg === "string" ? bg : "Gradient"}</span>
+          </span>
+        </label>
+      </div>
+      <div>
+        <Heading>Pilihan siap</Heading>
+        <div className="grid grid-cols-4 gap-2">
+          {BACKGROUNDS.map((b) => (
+            <button
+              key={b.label}
+              type="button"
+              title={b.label}
+              onClick={() => {
+                setBackground(api.canvas, b.value);
+                api.commit();
+              }}
+              className="aspect-square rounded-xl ring-1 ring-line transition hover:ring-2 hover:ring-gold-400"
+              style={{
+                background: typeof b.value === "string" ? b.value : `linear-gradient(${b.value.from}, ${b.value.to})`,
+              }}
+            />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Medan dinamik ----------
+function FieldsTab({ api }: { api: EditorApi }) {
+  const used = detectFields(api.canvas);
+  return (
+    <div className="space-y-5">
+      <Heading sub="Teks {{medan}} akan diganti dengan maklumat yang pelanggan isi">Medan dinamik</Heading>
+      <div className="space-y-1.5">
+        {FIELDS.map((f) => {
+          const inUse = used.includes(f.key);
+          return (
+            <button
+              key={f.key}
+              type="button"
+              onClick={() => api.add(makeField(f.key, api.size.width))}
+              className="flex w-full items-center justify-between gap-2 rounded-xl border border-line px-3 py-2.5 text-left transition hover:border-gold-300 hover:bg-cream/50"
+            >
+              <span className="min-w-0">
+                <span className="block text-sm font-medium">{f.label}</span>
+                <span className="block truncate font-mono text-[11px] text-gold-700">{`{{${f.key}}}`}</span>
+              </span>
+              {inUse && (
+                <span className="shrink-0 rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">
+                  Digunakan
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-xl bg-cream p-3 text-xs leading-relaxed text-muted">
+        <p className="font-semibold text-ink">Medan dalam design ini: {used.length}</p>
+        <p className="mt-1">
+          Anda juga boleh taip <span className="font-mono text-gold-700">{"{{nama_medan}}"}</span> terus dalam mana-mana
+          teks. Tekan <b>Pratonton</b> untuk lihat hasil dengan data contoh.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+// ---------- Lapisan ----------
+function LayersTab({ api }: { api: EditorApi }) {
+  const c = api.canvas;
+  const objects = [...c.getObjects()].reverse();
+  const active = c.getActiveObjects();
+
+  const select = (o: FabricObject) => {
+    c.setActiveObject(o);
+    c.requestRenderAll();
+    api.refresh();
+  };
+  const toggleVisible = (o: FabricObject) => {
+    o.set("visible", !o.visible);
+    if (!o.visible) c.discardActiveObject();
+    c.requestRenderAll();
+    api.commit();
+  };
+  const toggleLock = (o: FabricObject) => {
+    applyLock(o, !o.get("locked"));
+    c.requestRenderAll();
+    api.commit();
+  };
+  const move = (o: FabricObject, dir: "up" | "down") => {
+    if (dir === "up") c.bringObjectForward(o);
+    else c.sendObjectBackwards(o);
+    c.requestRenderAll();
+    api.commit();
+  };
+
+  return (
+    <div>
+      <Heading sub="Paling atas dalam senarai = paling depan di kanvas">Lapisan ({objects.length})</Heading>
+      {objects.length === 0 ? (
+        <p className="rounded-xl bg-cream p-4 text-center text-sm text-muted">Kanvas masih kosong.</p>
+      ) : (
+        <ul className="space-y-1">
+          {objects.map((o, i) => {
+            const isActive = active.includes(o);
+            const locked = !!o.get("locked");
+            return (
+              <li
+                key={i}
+                className={`group flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${
+                  isActive ? "border-gold-400 bg-gold-50" : "border-transparent hover:bg-cream"
+                }`}
+              >
+                <LayerThumb obj={o} />
+                <button type="button" onClick={() => select(o)} className={`min-w-0 flex-1 truncate text-left ${o.visible ? "" : "text-muted line-through"}`}>
+                  {objectLabel(o)}
+                </button>
+                <div className={`items-center ${isActive ? "flex" : "hidden group-hover:flex"}`}>
+                  <IconBtn label="Ke depan" onClick={() => move(o, "up")} disabled={i === 0}>
+                    <ChevronUp className="size-3.5" />
+                  </IconBtn>
+                  <IconBtn label="Ke belakang" onClick={() => move(o, "down")} disabled={i === objects.length - 1}>
+                    <ChevronDown className="size-3.5" />
+                  </IconBtn>
+                </div>
+                <IconBtn label={o.visible ? "Sembunyikan" : "Paparkan"} onClick={() => toggleVisible(o)}>
+                  {o.visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                </IconBtn>
+                <IconBtn label={locked ? "Buka kunci" : "Kunci"} onClick={() => toggleLock(o)}>
+                  {locked ? <Lock className="size-3.5 text-gold-700" /> : <LockOpen className="size-3.5" />}
+                </IconBtn>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function LayerThumb({ obj }: { obj: FabricObject }) {
+  const type = obj.type;
+  const fill = typeof obj.fill === "string" && obj.fill !== "transparent" ? obj.fill : undefined;
+  const stroke = typeof obj.stroke === "string" ? obj.stroke : undefined;
+  if (type === "textbox")
+    return <span className="flex size-7 shrink-0 items-center justify-center rounded bg-cream font-serif text-sm">T</span>;
+  if (obj instanceof FabricImage)
+    return <ImagePlus className="size-7 shrink-0 rounded bg-cream p-1.5 text-muted" />;
+  if (type === "group")
+    return <Diamond className="size-7 shrink-0 rounded bg-cream p-1.5 text-gold-600" />;
+  return (
+    <span className="flex size-7 shrink-0 items-center justify-center rounded bg-cream">
+      <span
+        className={`size-3.5 ${type === "circle" ? "rounded-full" : "rounded-sm"}`}
+        style={{ background: fill ?? "transparent", border: fill ? undefined : `1.5px solid ${stroke ?? "#999"}` }}
+      />
+    </span>
+  );
+}
+
+function IconBtn({
+  children,
+  label,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      onClick={onClick}
+      disabled={disabled}
+      className="rounded p-1 text-muted hover:bg-white hover:text-ink disabled:opacity-30"
+    >
+      {children}
+    </button>
+  );
+}

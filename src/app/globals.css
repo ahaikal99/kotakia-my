@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Tema Kotakia: emas (dari logo), krim, dan hitam kopi */
+@theme {
+  --color-gold-50: #fbf7ee;
+  --color-gold-100: #f4ead3;
+  --color-gold-200: #e8d4a6;
+  --color-gold-300: #d9b976;
+  --color-gold-400: #c9a24a; /* warna logo */
+  --color-gold-500: #b88a32;
+  --color-gold-600: #a8792a; /* aksen & carta */
+  --color-gold-700: #8a6220; /* teks emas atas putih */
+  --color-gold-800: #6b4c1c;
+
+  --color-cream: #faf7f2;
+  --color-ink: #1c1914;
+  --color-ink-soft: #2a251e;
+  --color-line: #ebe5da;
+  --color-muted: #6f675b;
+}
+
+@theme inline {
+  --font-sans: var(--font-jakarta);
+  --font-serif: var(--font-cormorant);
+}
+
+body {
+  background: var(--color-cream);
+  color: var(--color-ink);
+}
+
+/* Corak latar geometri halus, diambil dari bentuk logo */
+.pattern-diamond {
+  background-image:
+    linear-gradient(45deg, rgb(201 162 74 / 0.07) 1px, transparent 1px),
+    linear-gradient(-45deg, rgb(201 162 74 / 0.07) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+/* Cormorant guna nombor gaya lama secara lalai; guna nombor sejajar untuk data */
+.font-serif {
+  font-variant-numeric: lining-nums;
+}
+
+/* Latar papan catur untuk pratonton gambar lut sinar */
+.checker {
+  background-color: #fff;
+  background-image:
+    linear-gradient(45deg, #f1ede6 25%, transparent 25%),
+    linear-gradient(-45deg, #f1ede6 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f1ede6 75%),
+    linear-gradient(-45deg, transparent 75%, #f1ede6 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+}
