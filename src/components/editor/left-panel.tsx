@@ -35,6 +35,7 @@ import { deriveTheme } from "@/components/card-app/theme";
 import { makeButton } from "./button";
 import { uploadAsset } from "@/lib/library-actions";
 import { BACKGROUNDS, CANVAS_SIZES, FIELDS } from "./constants";
+import { fadeStops, parseHex, readFade, toHex, type FadeGradient } from "./color";
 import {
   applyLock,
   detectFields,
@@ -410,29 +411,175 @@ function ImagesTab({ api }: { api: EditorApi }) {
 }
 
 // ---------- Latar ----------
+type BgValue = string | { from: string; to: string };
+
+/** Baca latar kanvas: warna rata atau gradient atas -> bawah */
+function readBg(bg: unknown): BgValue {
+  if (typeof bg === "string") return bg;
+  const stops = (bg as { colorStops?: { offset: number; color: string }[] } | null)?.colorStops;
+  if (stops?.length) {
+    const sorted = [...stops].sort((a, b) => a.offset - b.offset);
+    const hex = (c: string) => (parseHex(c) ? toHex(parseHex(c)!) : "#ffffff");
+    return { from: hex(sorted[0].color), to: hex(sorted[sorted.length - 1].color) };
+  }
+  return "#ffffff";
+}
+
 function BackgroundTab({ api }: { api: EditorApi }) {
-  const bg = api.canvas.backgroundColor;
-  const current = typeof bg === "string" ? bg : "#ffffff";
+  const value = readBg(api.canvas.backgroundColor);
+  const isGrad = typeof value !== "string";
+  const solid = typeof value === "string" && parseHex(value) ? toHex(parseHex(value)!) : "#ffffff";
+  const fadeState = isGrad ? readFade(value.from, value.to) : { base: solid, fadeTop: true, amount: 0.8 };
+  const [custom, setCustom] = useState(false);
+
+  // Ubah langsung (pratonton) & simpan ke sejarah bila selesai
+  const apply = (v: BgValue, commit = false) => {
+    setBackground(api.canvas, v);
+    api.canvas.requestRenderAll();
+    if (commit) api.commit();
+    else api.refresh();
+  };
+  const applyFade = (patch: Partial<FadeGradient>, commit = false) => apply(fadeStops({ ...fadeState, ...patch }), commit);
+
   return (
     <div className="space-y-5">
       <div>
         <Heading>Warna latar</Heading>
-        <label className="flex items-center gap-3 rounded-xl border border-line p-3 text-sm">
-          <input
-            type="color"
-            value={current.startsWith("#") && current.length === 7 ? current : "#ffffff"}
-            onChange={(e) => {
-              setBackground(api.canvas, e.target.value);
-              api.refresh();
-            }}
-            onBlur={api.commit}
-            className="size-9 cursor-pointer rounded-lg border-0 bg-transparent"
-          />
-          <span>
-            <span className="block font-medium">Warna sendiri</span>
-            <span className="font-mono text-xs text-muted">{typeof bg === "string" ? bg : "Gradient"}</span>
-          </span>
-        </label>
+        <div className="mb-3 grid grid-cols-2 rounded-xl border border-line p-1 text-sm">
+          {([
+            [false, "Warna rata"],
+            [true, "Gradient"],
+          ] as const).map(([g, label]) => (
+            <button
+              key={label}
+              type="button"
+              aria-pressed={isGrad === g}
+              onClick={() => (g ? (!isGrad && apply(fadeStops(fadeState), true)) : isGrad && apply(fadeState.base, true))}
+              className={`rounded-lg py-1.5 font-medium transition ${isGrad === g ? "bg-ink text-white" : "text-muted hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {!isGrad ? (
+          <label className="flex items-center gap-3 rounded-xl border border-line p-3 text-sm">
+            <input
+              type="color"
+              value={solid}
+              onChange={(e) => apply(e.target.value)}
+              onBlur={api.commit}
+              className="size-9 cursor-pointer rounded-lg border-0 bg-transparent"
+            />
+            <span>
+              <span className="block font-medium">Warna sendiri</span>
+              <span className="font-mono text-xs text-muted">{solid}</span>
+            </span>
+          </label>
+        ) : (
+          <div className="space-y-3 rounded-xl border border-line p-3 text-sm">
+            <div className="flex items-center gap-3">
+              <div
+                aria-hidden
+                className="h-16 w-10 shrink-0 rounded-lg ring-1 ring-line"
+                style={{ background: `linear-gradient(${value.from}, ${value.to})` }}
+              />
+              {!custom ? (
+                <label className="flex flex-1 items-center gap-3">
+                  <input
+                    type="color"
+                    aria-label="Warna utama"
+                    value={fadeState.base}
+                    onChange={(e) => applyFade({ base: e.target.value })}
+                    onBlur={api.commit}
+                    className="size-9 cursor-pointer rounded-lg border-0 bg-transparent"
+                  />
+                  <span>
+                    <span className="block font-medium">Warna utama</span>
+                    <span className="font-mono text-xs text-muted">{fadeState.base}</span>
+                  </span>
+                </label>
+              ) : (
+                <div className="flex flex-1 flex-col gap-2">
+                  {([
+                    ["from", "Warna atas"],
+                    ["to", "Warna bawah"],
+                  ] as const).map(([k, label]) => (
+                    <label key={k} className="flex items-center gap-2">
+                      <input
+                        type="color"
+                        aria-label={label}
+                        value={value[k]}
+                        onChange={(e) => apply({ ...value, [k]: e.target.value })}
+                        onBlur={api.commit}
+                        className="size-7 cursor-pointer rounded-md border-0 bg-transparent"
+                      />
+                      <span className="text-xs">
+                        {label} <span className="font-mono text-muted">{value[k]}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {!custom && (
+              <>
+                <div>
+                  <p className="mb-1.5 text-xs font-medium text-muted">Arah</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([
+                      [true, "Pudar di atas", "pekat ke bawah"],
+                      [false, "Pekat di atas", "pudar ke bawah"],
+                    ] as const).map(([top, label, sub]) => {
+                      const stops = fadeStops({ ...fadeState, fadeTop: top });
+                      const on = fadeState.fadeTop === top;
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          aria-pressed={on}
+                          onClick={() => applyFade({ fadeTop: top }, true)}
+                          className={`flex items-center gap-2 rounded-lg border p-2 text-left transition ${on ? "border-gold-400 bg-gold-50" : "border-line hover:border-gold-300"}`}
+                        >
+                          <span aria-hidden className="h-9 w-5 shrink-0 rounded ring-1 ring-black/5" style={{ background: `linear-gradient(${stops.from}, ${stops.to})` }} />
+                          <span className="min-w-0 leading-tight">
+                            <span className="block text-xs font-semibold">{label}</span>
+                            <span className="block text-[11px] text-muted">{sub}</span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <label className="block">
+                  <span className="mb-1.5 flex justify-between text-xs font-medium text-muted">
+                    Tahap pudar <span className="tabular-nums text-ink">{Math.round(fadeState.amount * 100)}%</span>
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    value={Math.round(fadeState.amount * 100)}
+                    onChange={(e) => applyFade({ amount: Number(e.target.value) / 100 })}
+                    onPointerUp={api.commit}
+                    onKeyUp={api.commit}
+                    className="w-full accent-gold-600"
+                  />
+                </label>
+              </>
+            )}
+
+            <div className="flex items-center justify-between border-t border-line pt-2 text-xs">
+              <button type="button" onClick={() => apply({ from: value.to, to: value.from }, true)} className="font-semibold text-gold-700 hover:underline">
+                Terbalikkan arah
+              </button>
+              <button type="button" onClick={() => setCustom((c) => !c)} className="text-muted hover:text-ink">
+                {custom ? "Guna warna utama" : "Pilih dua warna sendiri"}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
       <div>
         <Heading>Pilihan siap</Heading>
@@ -442,10 +589,7 @@ function BackgroundTab({ api }: { api: EditorApi }) {
               key={b.label}
               type="button"
               title={b.label}
-              onClick={() => {
-                setBackground(api.canvas, b.value);
-                api.commit();
-              }}
+              onClick={() => apply(b.value, true)}
               className="aspect-square rounded-xl ring-1 ring-line transition hover:ring-2 hover:ring-gold-400"
               style={{
                 background: typeof b.value === "string" ? b.value : `linear-gradient(${b.value.from}, ${b.value.to})`,
