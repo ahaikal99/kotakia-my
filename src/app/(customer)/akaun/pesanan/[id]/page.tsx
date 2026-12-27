@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CheckCircle2, Circle, CreditCard, ExternalLink, Pencil, Receipt, XCircle } from "lucide-react";
+import { ArrowLeft, CheckCircle2, Circle, Clock, CreditCard, ExternalLink, Landmark, Pencil, Receipt, Undo2, XCircle } from "lucide-react";
 import { Card, CardHeader } from "@/components/admin/card";
 import { METHOD_LABEL, OrderStatus } from "@/components/customer/order-status";
 import { OrderTotals } from "@/components/customer/order-summary";
@@ -9,15 +9,18 @@ import { CancelOrderButton } from "@/components/customer/payment";
 import { Steps } from "@/components/customer/steps";
 import { getMyOrder } from "@/lib/customer";
 import { fmtDateTime } from "@/lib/format";
-import { durationLabel } from "@/lib/packages";
+import { durationLabel, fmtRM2 } from "@/lib/packages";
+import { readSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Butiran Pesanan" };
 
 export default async function OrderPage({ params, searchParams }: PageProps<"/akaun/pesanan/[id]">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const o = await getMyOrder(id);
+  const [o, settings] = await Promise.all([getMyOrder(id), readSettings()]);
   if (!o) notFound();
   const open = o.status === "pending" || o.status === "failed";
+  const awaitingBank = o.status === "pending" && o.paymentMethod === "bank";
+  const bank = settings.pembayaran;
 
   const timeline = [
     { label: "Pesanan dibuat", at: o.createdAt, done: true },
@@ -25,8 +28,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ak
       ? { label: "Pesanan dibatalkan", at: o.cancelledAt, done: true, bad: true }
       : o.status === "failed"
         ? { label: "Bayaran gagal", at: null, done: true, bad: true }
-        : { label: "Bayaran diterima", at: o.paidAt, done: o.status === "paid" || o.status === "refunded" },
+        : { label: awaitingBank ? "Menunggu pengesahan pindahan" : "Bayaran diterima", at: o.paidAt, done: o.status === "paid" || o.status === "refunded" },
     ...(o.status === "cancelled" ? [] : [{ label: "Kad diaktifkan", at: o.paidAt, done: !!o.cardId }]),
+    ...(o.status === "refunded" ? [{ label: "Bayaran dipulangkan", at: o.refundedAt, done: true, bad: true }] : []),
   ];
 
   return (
@@ -55,6 +59,40 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ak
         </p>
       )}
 
+      {awaitingBank && (
+        <div role="status" className="rounded-3xl bg-white p-6 ring-1 ring-gold-200">
+          <p className="flex items-center gap-2 text-lg font-semibold">
+            <Landmark className="size-6 text-gold-600" /> Lengkapkan pindahan bank
+          </p>
+          <p className="mt-1 text-sm text-muted">
+            Pindahkan jumlah tepat ke akaun di bawah dan gunakan nombor pesanan sebagai rujukan. Kad anda diaktifkan sebaik sahaja bayaran disahkan.
+          </p>
+          <dl className="mt-4 grid gap-3 rounded-2xl bg-cream p-4 text-sm sm:grid-cols-2">
+            {[
+              ["Bank", bank.namaBank],
+              ["No. akaun", bank.noAkaun],
+              ["Nama pemegang akaun", bank.namaPemegang],
+              ["Jumlah", fmtRM2(o.amountCents)],
+              ["Rujukan", o.orderNo ?? ""],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-muted">{k}</dt>
+                <dd className="mt-0.5 font-semibold break-words">{v}</dd>
+              </div>
+            ))}
+          </dl>
+          {bank.arahan && <p className="mt-3 text-sm whitespace-pre-line">{bank.arahan}</p>}
+          <p className="mt-3 flex items-center gap-1.5 text-xs text-muted">
+            <Clock className="size-3.5" /> Biasanya disahkan dalam masa 1 hari bekerja. Anda boleh tukar ke kaedah lain melalui &ldquo;Bayar sekarang&rdquo;.
+          </p>
+        </div>
+      )}
+      {o.status === "refunded" && (
+        <p role="status" className="flex items-center gap-2 rounded-2xl bg-stone-100 px-5 py-4 text-sm text-stone-700">
+          <Undo2 className="size-5 shrink-0" /> Bayaran pesanan ini telah dipulangkan{o.refundedAt ? ` pada ${fmtDateTime(o.refundedAt)}` : ""}.
+        </p>
+      )}
+
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="font-mono text-sm text-muted">{o.orderNo}</p>
@@ -66,7 +104,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/ak
         <div className="flex flex-wrap gap-2">
           {open && (
             <Link href={`/akaun/pesanan/${o.id}/bayar`} className="inline-flex items-center gap-2 rounded-xl bg-ink px-4 py-2.5 text-sm font-semibold text-white hover:bg-ink-soft">
-              <CreditCard className="size-4" /> {o.status === "failed" ? "Cuba bayar semula" : "Bayar sekarang"}
+              <CreditCard className="size-4" /> {o.status === "failed" ? "Cuba bayar semula" : awaitingBank ? "Tukar kaedah bayaran" : "Bayar sekarang"}
             </Link>
           )}
           {o.status === "paid" && (

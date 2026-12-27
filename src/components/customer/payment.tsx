@@ -2,13 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { Building2, CheckCircle2, CreditCard, LoaderCircle, ShieldCheck, Wallet, XCircle } from "lucide-react";
+import { Building2, CheckCircle2, CreditCard, Landmark, LoaderCircle, ShieldCheck, Wallet, XCircle } from "lucide-react";
 import { cancelOrder, completeDummyPayment, startPayment } from "@/lib/order-actions";
 
 const METHODS = [
   { id: "fpx", label: "Perbankan dalam talian", desc: "Bayar terus dari akaun bank anda", icon: Building2 },
   { id: "kad", label: "Kad debit / kredit", desc: "Visa atau Mastercard", icon: CreditCard },
   { id: "ewallet", label: "e-Dompet", desc: "Bayar dengan aplikasi dompet digital", icon: Wallet },
+  { id: "bank", label: "Pindahan bank", desc: "Pindah sendiri ke akaun kami. Kad aktif selepas bayaran disahkan.", icon: Landmark },
 ] as const;
 
 function ErrorBox({ children }: { children: React.ReactNode }) {
@@ -19,10 +20,11 @@ function ErrorBox({ children }: { children: React.ReactNode }) {
   );
 }
 
-// Pilih kaedah bayaran, kemudian ke gerbang
-export function PayForm({ orderId, total, initial }: { orderId: string; total: string; initial?: string | null }) {
+// Pilih kaedah bayaran (hanya kaedah yang diaktifkan di Tetapan), kemudian ke gerbang / arahan pindahan
+export function PayForm({ orderId, total, initial, methods }: { orderId: string; total: string; initial?: string | null; methods: string[] }) {
   const router = useRouter();
-  const [method, setMethod] = useState<string>(initial ?? "fpx");
+  const list = METHODS.filter((m) => methods.includes(m.id));
+  const [method, setMethod] = useState<string>(initial && methods.includes(initial) ? initial : (list[0]?.id ?? ""));
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -35,13 +37,13 @@ export function PayForm({ orderId, total, initial }: { orderId: string; total: s
         start(async () => {
           const r = await startPayment(orderId, method);
           if (!r.ok) setError(r.error);
-          else router.push(`/akaun/pesanan/${orderId}/gerbang`);
+          else router.push(r.data.next === "bank" ? `/akaun/pesanan/${orderId}?bayaran=pindahan` : `/akaun/pesanan/${orderId}/gerbang`);
         });
       }}
     >
       <fieldset className="space-y-2.5">
         <legend className="mb-2 text-sm font-semibold">Kaedah pembayaran</legend>
-        {METHODS.map((m) => {
+        {list.map((m) => {
           const on = method === m.id;
           return (
             <label key={m.id} className={`flex cursor-pointer items-center gap-4 rounded-2xl border-2 bg-white p-4 transition ${on ? "border-gold-500 ring-4 ring-gold-100" : "border-line hover:border-gold-300"}`}>
@@ -62,7 +64,8 @@ export function PayForm({ orderId, total, initial }: { orderId: string; total: s
       </fieldset>
       {error && <ErrorBox>{error}</ErrorBox>}
       <button type="submit" disabled={pending} className="flex w-full items-center justify-center gap-2 rounded-xl bg-ink py-3.5 text-sm font-semibold text-white hover:bg-ink-soft disabled:opacity-60">
-        {pending ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4 text-gold-300" />} Bayar {total}
+        {pending ? <LoaderCircle className="size-4 animate-spin" /> : <ShieldCheck className="size-4 text-gold-300" />}{" "}
+        {method === "bank" ? `Teruskan dengan pindahan bank (${total})` : `Bayar ${total}`}
       </button>
     </form>
   );

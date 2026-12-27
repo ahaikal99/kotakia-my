@@ -19,4 +19,5 @@ export const METHOD_LABEL: Record<string, string> = {
   fpx: "Perbankan dalam talian",
   kad: "Kad debit / kredit",
   ewallet: "e-Dompet",
+  bank: "Pindahan bank",
 };

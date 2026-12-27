@@ -8,14 +8,17 @@ import { PayForm } from "@/components/customer/payment";
 import { Steps } from "@/components/customer/steps";
 import { getMyOrder } from "@/lib/customer";
 import { fmtRM2 } from "@/lib/packages";
+import { enabledMethods } from "@/lib/payments";
+import { readSettings } from "@/lib/settings";
 
 export const metadata: Metadata = { title: "Pembayaran" };
 
 export default async function PayPage({ params, searchParams }: PageProps<"/akaun/pesanan/[id]/bayar">) {
   const [{ id }, sp] = await Promise.all([params, searchParams]);
-  const o = await getMyOrder(id);
+  const [o, settings] = await Promise.all([getMyOrder(id), readSettings()]);
   if (!o) notFound();
   if (o.status !== "pending" && o.status !== "failed") redirect(`/akaun/pesanan/${o.id}`);
+  const methods = enabledMethods(settings.pembayaran);
 
   return (
     <div className="mx-auto max-w-4xl space-y-6">
@@ -35,7 +38,13 @@ export default async function PayPage({ params, searchParams }: PageProps<"/akau
         </p>
       )}
       <div className="grid gap-6 md:grid-cols-[1fr_20rem]">
-        <PayForm orderId={o.id} total={fmtRM2(o.amountCents)} initial={o.paymentMethod} />
+        {methods.length ? (
+          <PayForm orderId={o.id} total={fmtRM2(o.amountCents)} initial={o.paymentMethod} methods={methods} />
+        ) : (
+          <p role="status" className="self-start rounded-2xl bg-amber-50 px-5 py-4 text-sm text-amber-800 ring-1 ring-amber-100">
+            Pembayaran dalam talian belum dibuka. Sila hubungi kami untuk melengkapkan pesanan {o.orderNo}.
+          </p>
+        )}
         <Card className="md:self-start">
           <p className="font-mono text-xs text-muted">{o.orderNo}</p>
           <p className="mt-1 font-semibold">{o.cardTitle}</p>

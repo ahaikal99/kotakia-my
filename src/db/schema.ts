@@ -135,6 +135,32 @@ export const orders = pgTable("orders", {
   ...timestamps,
 });
 
+// ---------- Transaksi bayaran (satu baris setiap percubaan bayar / pulangan) ----------
+export const paymentKind = pgEnum("payment_kind", ["charge", "refund"]);
+export const paymentStatus = pgEnum("payment_status", ["pending", "success", "failed", "cancelled"]);
+
+export const payments = pgTable(
+  "payments",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orderId: uuid("order_id")
+      .references(() => orders.id, { onDelete: "cascade" })
+      .notNull(),
+    kind: paymentKind("kind").default("charge").notNull(),
+    status: paymentStatus("status").default("pending").notNull(),
+    provider: text("provider").notNull(), // dummy / manual / toyyibpay / billplz
+    method: text("method"), // fpx / kad / ewallet / bank
+    amountCents: integer("amount_cents").notNull(),
+    ref: text("ref"),
+    note: text("note"),
+    // Pentadbir yang mengesahkan / memulangkan (null jika automatik dari gerbang)
+    actorId: uuid("actor_id").references(() => users.id, { onDelete: "set null" }),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index("payments_order_idx").on(t.orderId), index("payments_created_idx").on(t.createdAt)],
+);
+
 // ---------- Kad milik pelanggan ----------
 export const cards = pgTable("cards", {
   id: uuid("id").primaryKey().defaultRandom(),

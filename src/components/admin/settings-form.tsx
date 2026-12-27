@@ -64,6 +64,26 @@ const FIELDS: { [K in SettingsKey]: { section?: string; fields: FieldDef[] }[] }
       ],
     },
   ],
+  pembayaran: [
+    {
+      section: "Kaedah dalam talian",
+      fields: [
+        { name: "fpx", label: "Perbankan dalam talian (FPX)", type: "switch", wide: true },
+        { name: "kad", label: "Kad debit / kredit", type: "switch", wide: true },
+        { name: "ewallet", label: "e-Dompet", type: "switch", wide: true },
+      ],
+    },
+    {
+      section: "Pindahan bank manual",
+      fields: [
+        { name: "pindahanBank", label: "Terima pindahan bank", type: "switch", wide: true, hint: "Pelanggan memindahkan wang sendiri. Kad diaktifkan selepas anda mengesahkan bayaran di menu Pembayaran." },
+        { name: "namaBank", label: "Nama bank", type: "text", placeholder: "Contoh: Maybank" },
+        { name: "noAkaun", label: "No. akaun", type: "text", placeholder: "Nombor akaun syarikat" },
+        { name: "namaPemegang", label: "Nama pemegang akaun", type: "text", wide: true, placeholder: "Seperti tertera dalam akaun bank" },
+        { name: "arahan", label: "Arahan tambahan", type: "textarea", wide: true, hint: "Contoh: hantar bukti pindahan melalui WhatsApp" },
+      ],
+    },
+  ],
 };
 
 export function SettingsForm<K extends SettingsKey>({

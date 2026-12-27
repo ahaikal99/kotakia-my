@@ -3,7 +3,7 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { cards, orders, packages, rsvps, templates, users, wishes } from "@/db/schema";
+import { cards, orders, packages, payments, rsvps, templates, users, wishes } from "@/db/schema";
 import { getSessionUser } from "./session";
 import { cardDetailsSchema } from "./card-schema";
 import { readSettings } from "./settings";
@@ -166,6 +166,7 @@ export async function getMyOrder(orderId: string) {
       paymentProvider: orders.paymentProvider,
       paymentMethod: orders.paymentMethod,
       paymentRef: orders.paymentRef,
+      refundedAt: sql<Date | null>`(select max(${payments.completedAt}) from ${payments} where ${payments.orderId} = ${orders.id} and ${payments.kind} = 'refund' and ${payments.status} = 'success')`.mapWith(payments.completedAt),
       templateName: templates.name,
       templateThumb: templates.thumbnailUrl,
       cardId: sql<string | null>`(select ${cards.id} from ${cards} where ${cards.orderId} = ${orders.id} limit 1)`,

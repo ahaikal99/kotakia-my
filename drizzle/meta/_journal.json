@@ -50,6 +50,13 @@
       "when": 1798356729432,
       "tag": "0006_cooing_norrin_radd",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798360451558,
+      "tag": "0007_hard_dakota_north",
+      "breakpoints": true
     }
   ]
 }

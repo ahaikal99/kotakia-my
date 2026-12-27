@@ -54,6 +54,30 @@ export const settingsSchemas = {
       .refine((v) => v === "" || z.email().safeParse(v).success, "Emel tidak sah"),
     notifikasiPesananBaru: z.boolean(),
   }),
+  pembayaran: z
+    .object({
+      fpx: z.boolean(),
+      kad: z.boolean(),
+      ewallet: z.boolean(),
+      pindahanBank: z.boolean(),
+      namaBank: text(60),
+      noAkaun: z
+        .string()
+        .trim()
+        .max(30)
+        .refine((v) => v === "" || /^[0-9][0-9 -]{5,28}[0-9]$/.test(v), "No. akaun hanya nombor, ruang dan sengkang"),
+      namaPemegang: text(120),
+      arahan: text(300),
+    })
+    .superRefine((v, ctx) => {
+      if (!v.fpx && !v.kad && !v.ewallet && !v.pindahanBank)
+        ctx.addIssue({ code: "custom", path: ["fpx"], message: "Aktifkan sekurang-kurangnya satu kaedah bayaran" });
+      if (v.pindahanBank) {
+        if (!v.namaBank) ctx.addIssue({ code: "custom", path: ["namaBank"], message: "Nama bank diperlukan untuk pindahan bank" });
+        if (!v.noAkaun) ctx.addIssue({ code: "custom", path: ["noAkaun"], message: "No. akaun diperlukan untuk pindahan bank" });
+        if (!v.namaPemegang) ctx.addIssue({ code: "custom", path: ["namaPemegang"], message: "Nama pemegang akaun diperlukan" });
+      }
+    }),
 } as const;
 
 export type SettingsKey = keyof typeof settingsSchemas;
@@ -85,5 +109,15 @@ export const defaultSettings: Settings = {
     kadarSst: 0,
     emelNotifikasi: "",
     notifikasiPesananBaru: true,
+  },
+  pembayaran: {
+    fpx: true,
+    kad: true,
+    ewallet: true,
+    pindahanBank: false,
+    namaBank: "",
+    noAkaun: "",
+    namaPemegang: "",
+    arahan: "",
   },
 };

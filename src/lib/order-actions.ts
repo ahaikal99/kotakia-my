@@ -1,14 +1,13 @@
 "use server";
 
-import { randomBytes } from "node:crypto";
 import { refresh } from "next/cache";
 import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { cards, orders, packages, templates } from "@/db/schema";
+import { cards, orders, packages, payments, templates } from "@/db/schema";
 import { requireCustomer } from "./customer";
-import { cardDetailsSchema } from "./card-schema";
 import { priceWithTax, RESERVED_SLUGS, SLUG_RE } from "./packages";
+import { closeOpenAttempts, dummyAllowed, enabledMethods, markPaidAndActivate, newRef } from "./payments";
 import { hit } from "./rate-limit";
 import { readSettings } from "./settings";
 import type { ActionResult } from "./template-actions";
@@ -16,10 +15,6 @@ import type { ActionResult } from "./template-actions";
 // Semua action menyemak sesi pelanggan & pemilikan pesanan (action boleh dipanggil terus).
 const id = z.uuid();
 const fail = (error: string) => ({ ok: false as const, error });
-
-// Bayaran simulasi hanya dibenarkan jika PAYMENT_MODE bukan "live".
-// Di produksi sebenar, tetapkan PAYMENT_MODE=live dan sambungkan gerbang pembayaran.
-const dummyAllowed = () => (process.env.PAYMENT_MODE ?? "dummy") !== "live";
 
 const OPEN = ["pending", "failed"] as const;
 
@@ -110,22 +105,37 @@ async function ownOrder(orderId: string, userId: string) {
   return o ?? null;
 }
 
-const methodSchema = z.enum(["fpx", "kad", "ewallet"]);
+const methodSchema = z.enum(["fpx", "kad", "ewallet", "bank"]);
 
-// Langkah 1 bayaran: pilih kaedah, kemudian ke gerbang (simulasi)
-export async function startPayment(orderId: string, method: string): Promise<ActionResult> {
+// Langkah 1 bayaran: pilih kaedah.
+// Dalam talian -> ke gerbang (simulasi). Pindahan bank -> menunggu pengesahan pentadbir.
+export async function startPayment(orderId: string, method: string): Promise<ActionResult<{ next: "gateway" | "bank" }>> {
   const me = await requireCustomer();
-  if (!dummyAllowed()) return fail("Gerbang pembayaran belum disambungkan. Sila hubungi kami.");
   const m = methodSchema.safeParse(method);
   if (!m.success) return fail("Pilih kaedah pembayaran");
+  const settings = await readSettings();
+  if (!enabledMethods(settings.pembayaran).includes(m.data))
+    return fail(m.data === "bank" ? "Pindahan bank tidak diterima buat masa ini" : "Kaedah ini tidak tersedia. Pilih kaedah lain atau hubungi kami.");
   const o = await ownOrder(orderId, me.id);
   if (!o) return fail("Pesanan tidak ditemui");
   if (!OPEN.includes(o.status as (typeof OPEN)[number])) return fail("Pesanan ini tidak boleh dibayar lagi");
-  await db
-    .update(orders)
-    .set({ status: "pending", paymentMethod: m.data, paymentProvider: "dummy" })
-    .where(and(eq(orders.id, o.id), inArray(orders.status, [...OPEN])));
-  return { ok: true, data: undefined };
+  if (!hit(`bayar|${me.id}`, 20, 10 * 60 * 1000)) return fail("Terlalu banyak percubaan. Cuba lagi sebentar.");
+
+  const provider = m.data === "bank" ? "manual" : "dummy";
+  const ok = await db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(orders)
+      .set({ status: "pending", paymentMethod: m.data, paymentProvider: provider, paymentRef: null, updatedAt: new Date() })
+      .where(and(eq(orders.id, o.id), inArray(orders.status, [...OPEN])))
+      .returning({ id: orders.id });
+    if (!row) return false;
+    await closeOpenAttempts(tx, o.id);
+    await tx.insert(payments).values({ orderId: o.id, kind: "charge", status: "pending", provider, method: m.data, amountCents: o.amountCents });
+    return true;
+  });
+  if (!ok) return fail("Pesanan ini tidak boleh dibayar lagi");
+  refresh();
+  return { ok: true, data: { next: m.data === "bank" ? "bank" : "gateway" } };
 }
 
 // Keputusan dari gerbang simulasi. Bayaran berjaya: pesanan "paid" dan kad dicipta (sekali sahaja).
@@ -138,39 +148,30 @@ export async function completeDummyPayment(orderId: string, outcome: "success" |
   if (o.status === "paid") return { ok: true, data: { status: "paid" } };
   if (o.status !== "pending" || o.paymentProvider !== "dummy") return fail("Pesanan ini tidak menunggu bayaran");
 
-  if (outcome === "cancel") return { ok: true, data: { status: "pending" } };
-  const ref = `SIM-${randomBytes(5).toString("hex").toUpperCase()}`;
+  if (outcome === "cancel") {
+    // Percubaan ditutup; pesanan kekal menunggu bayaran
+    await closeOpenAttempts(db, o.id);
+    return { ok: true, data: { status: "pending" } };
+  }
+  const ref = newRef("SIM");
   if (outcome === "fail") {
-    await db.update(orders).set({ status: "failed", paymentRef: ref }).where(and(eq(orders.id, o.id), eq(orders.status, "pending")));
+    await db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(orders)
+        .set({ status: "failed", paymentRef: ref, updatedAt: new Date() })
+        .where(and(eq(orders.id, o.id), eq(orders.status, "pending")))
+        .returning({ id: orders.id });
+      if (!row) return;
+      await tx
+        .update(payments)
+        .set({ status: "failed", ref, note: "Ditolak oleh gerbang (simulasi)", completedAt: new Date(), updatedAt: new Date() })
+        .where(and(eq(payments.orderId, o.id), eq(payments.kind, "charge"), eq(payments.status, "pending")));
+    });
     refresh();
     return { ok: true, data: { status: "failed" } };
   }
 
-  const done = await db.transaction(async (tx) => {
-    // Kemas kini bersyarat: hanya satu permintaan boleh menukar pending -> paid
-    const [paid] = await tx
-      .update(orders)
-      .set({ status: "paid", paidAt: new Date(), paymentRef: ref })
-      .where(and(eq(orders.id, o.id), eq(orders.status, "pending")))
-      .returning({ id: orders.id });
-    if (!paid) return false;
-    const [already] = await tx.select({ id: cards.id }).from(cards).where(eq(cards.orderId, o.id));
-    if (already || !o.templateId) return true;
-    // Pautan mungkin telah diambil (jarang): tambah akhiran rawak
-    let slug = o.cardSlug ?? `kad-${randomBytes(3).toString("hex")}`;
-    const [clash] = await tx.select({ id: cards.id }).from(cards).where(eq(cards.slug, slug));
-    if (clash) slug = `${slug.slice(0, 43)}-${randomBytes(3).toString("hex")}`;
-    await tx.insert(cards).values({
-      userId: me.id,
-      templateId: o.templateId,
-      orderId: o.id,
-      slug,
-      data: {},
-      details: cardDetailsSchema.parse({ title: o.cardTitle ?? "" }),
-      isPublished: true,
-    });
-    return true;
-  });
+  const done = await db.transaction((tx) => markPaidAndActivate(tx, o, { ref, provider: "dummy", method: o.paymentMethod }));
   refresh();
   return done ? { ok: true, data: { status: "paid" } } : fail("Pesanan ini tidak menunggu bayaran");
 }
@@ -179,11 +180,15 @@ export async function cancelOrder(orderId: string): Promise<ActionResult> {
   const me = await requireCustomer();
   const o = await ownOrder(orderId, me.id);
   if (!o) return fail("Pesanan tidak ditemui");
-  const [row] = await db
-    .update(orders)
-    .set({ status: "cancelled", cancelledAt: new Date() })
-    .where(and(eq(orders.id, o.id), inArray(orders.status, [...OPEN])))
-    .returning({ id: orders.id });
+  const row = await db.transaction(async (tx) => {
+    const [r] = await tx
+      .update(orders)
+      .set({ status: "cancelled", cancelledAt: new Date(), updatedAt: new Date() })
+      .where(and(eq(orders.id, o.id), inArray(orders.status, [...OPEN])))
+      .returning({ id: orders.id });
+    if (r) await closeOpenAttempts(tx, o.id);
+    return r;
+  });
   if (!row) return fail("Hanya pesanan yang belum dibayar boleh dibatalkan");
   refresh();
   return { ok: true, data: undefined };

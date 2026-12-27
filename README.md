@@ -119,3 +119,10 @@ Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-sc
 4. `/akaun/pesanan/[id]`: status, garis masa, cuba bayar semula, batal pesanan. `/resit`: resit rasmi, butang **Cetak / simpan PDF**.
 - Had tetamu pakej (`packages.max_guests`) dikuatkuasakan semasa RSVP.
 - **Produksi:** tetapkan `PAYMENT_MODE=live` untuk mematikan bayaran simulasi, kemudian sambungkan ToyyibPay/Billplz.
+
+## Pembayaran (admin)
+`/admin/pembayaran`: setiap percubaan bayar dan pulangan direkod dalam jadual `payments` (migrasi 0007).
+- **Transaksi**: tapis mengikut status, jenis, kaedah dan julat tarikh; butiran dan sejarah setiap pesanan; **pulangan penuh** (kad boleh dinyahterbitkan). Pulangan hanya direkod: wang dipindahkan sendiri melalui bank atau gerbang.
+- **Menunggu pengesahan**: pindahan bank daripada pelanggan. Sahkan dengan rujukan bank untuk mengaktifkan kad, atau tolak dengan sebab.
+- **Tetapan**: kaedah yang dipaparkan kepada pelanggan (FPX, kad, e-Dompet, pindahan bank) dan maklumat akaun bank.
+- **Eksport CSV**: `/admin/pembayaran/transaksi.csv` (pulangan bernilai negatif).

@@ -48,7 +48,7 @@ export const adminMenu: MenuGroup[] = [
     items: [
       { label: "Pesanan", icon: ShoppingBag, href: "/admin/pesanan", badge: "4" },
       { label: "Pakej & Harga", icon: Package, href: "/admin/pakej" },
-      { label: "Pembayaran", icon: CreditCard },
+      { label: "Pembayaran", icon: CreditCard, href: "/admin/pembayaran" },
     ],
   },
   {
