@@ -21,3 +21,4 @@ npm-debug.log*
 
 # fail yang dimuat naik (storan tempatan)
 /storage
+backups/
