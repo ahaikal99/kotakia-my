@@ -9,7 +9,8 @@ import { designCover, designPages, parseMusic } from "@/lib/card-design";
 import { AnimatedDesign } from "./animated-design";
 import { Cover } from "./cover";
 import { MusicButton, useBackgroundMusic } from "./music";
-import type { CardHotspot, CardLayer } from "./render";
+import type { CardHotspot, CardLayer, CardSlot } from "./render";
+import { Lightbox, SlotView, type GuestWish } from "./slots";
 import type { ButtonAction } from "@/lib/card-button";
 import { BottomSheet } from "./sheet";
 import { CalendarSheet, ContactSheet, Countdown, LocationSheet, RsvpSheet, WishesSheet } from "./sheets";
@@ -28,6 +29,10 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
   const [img, setImg] = useState<string | null>(null);
   const [pageLayers, setPageLayers] = useState<(CardLayer[] | null)[]>(() => pages.map(() => null));
   const [pageSpots, setPageSpots] = useState<CardHotspot[][]>(() => pages.map(() => []));
+  const [pageSlots, setPageSlots] = useState<CardSlot[][]>(() => pages.map(() => []));
+  const [wishList, setWishList] = useState<GuestWish[]>(() => data.wishes);
+  const addWish = useCallback((w: GuestWish) => setWishList((l) => [w, ...l]), []);
+  const [photo, setPhoto] = useState<number | null>(null);
   const [coverLayers, setCoverLayers] = useState<CardLayer[] | null>(null);
   const [opened, setOpened] = useState(false);
   const [revealed, setRevealed] = useState(false); // animasi buka kad hampir tamat
@@ -74,6 +79,7 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
         if (i === 0) setImg(r.full);
         setPageLayers((ls) => ls.map((l, j) => (j === i ? r.layers : l)));
         setPageSpots((ls) => ls.map((l, j) => (j === i ? r.hotspots : l)));
+        setPageSlots((ls) => ls.map((l, j) => (j === i ? r.slots : l)));
       }
     })();
     return () => {
@@ -164,6 +170,21 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
               active={revealed}
               root={scroller}
               onSeen={onPageSeen}
+              slots={pageSlots[i]}
+              renderSlot={(slot, seen, k) => (
+                <SlotView
+                  key={k}
+                  slot={slot}
+                  seen={seen}
+                  preview={data.mode === "preview"}
+                  gallery={data.gallery}
+                  video={data.video}
+                  wishes={wishList}
+                  wishesOpen={d.wishesEnabled}
+                  onWrite={() => setSheet("ucapan")}
+                  onPhoto={setPhoto}
+                />
+              )}
               alt={i === 0 ? d.title || "Kad jemputan" : `${d.title || "Kad jemputan"}: ${pg.name}`}
             />
           ))}
@@ -238,9 +259,13 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
           {sheet === "kalendar" && <CalendarSheet data={data} />}
           {sheet === "lokasi" && <LocationSheet data={data} />}
           {sheet === "rsvp" && <RsvpSheet data={data} />}
-          {sheet === "ucapan" && <WishesSheet data={data} />}
+          {sheet === "ucapan" && <WishesSheet data={data} list={wishList} onAdd={addWish} />}
           {sheet === "hubungi" && <ContactSheet data={data} />}
         </BottomSheet>
+
+        {photo !== null && data.gallery.length > 0 && (
+          <Lightbox photos={data.gallery} index={Math.min(photo, data.gallery.length - 1)} onIndex={setPhoto} onClose={() => setPhoto(null)} />
+        )}
 
         {/* Skrin pembuka: "sampul" kad dengan animasi buka pilihan design */}
         <Cover
@@ -271,6 +296,8 @@ function PageView({
   active,
   root,
   onSeen,
+  slots,
+  renderSlot,
   alt,
 }: {
   id: string;
@@ -283,6 +310,8 @@ function PageView({
   active: boolean;
   root: React.RefObject<HTMLElement | null>;
   onSeen: (id: string) => void;
+  slots: CardSlot[];
+  renderSlot: (slot: CardSlot, seen: boolean, key: number) => React.ReactNode;
   alt: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -319,6 +348,7 @@ function PageView({
               style={{ left: `${h.x}%`, top: `${h.y}%`, width: `${h.w}%`, height: `${h.h}%` }}
             />
           ))}
+          {slots.map((s, i) => renderSlot(s, seen, i))}
         </>
       ) : (
         <div className="flex size-full items-center justify-center">

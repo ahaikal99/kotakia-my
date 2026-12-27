@@ -6,6 +6,7 @@ import { CardForm } from "@/components/customer/card-form";
 import { FIELDS } from "@/components/editor/constants";
 import { getMyCard } from "@/lib/customer";
 import { toLocalInput } from "@/lib/format";
+import { fileUrl } from "@/lib/storage";
 
 export const metadata: Metadata = { title: "Sunting Kad" };
 
@@ -38,6 +39,8 @@ export default async function EditCardPage({ params }: PageProps<"/akaun/kad/[id
       <CardForm
         cardId={card.id}
         fields={fields}
+        slots={card.slots}
+        gallery={d.gallery.map((key) => ({ key, url: fileUrl(key) }))}
         initial={{
           values: Object.fromEntries(fields.map((f) => [f.key, card.data[f.key] ?? ""])),
           title: d.title,
@@ -50,6 +53,7 @@ export default async function EditCardPage({ params }: PageProps<"/akaun/kad/[id
           rsvpDeadline: toLocalInput(d.rsvp.deadline),
           maxPax: d.rsvp.maxPax,
           wishesEnabled: d.wishesEnabled,
+          video: d.video ?? "",
         }}
       />
     </div>

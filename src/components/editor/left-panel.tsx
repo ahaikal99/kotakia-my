@@ -7,14 +7,18 @@ import {
   ChevronDown,
   ChevronUp,
   Circle as CircleIcon,
+  Clapperboard,
   Diamond,
   Eye,
   EyeOff,
   Frame,
+  GripVertical,
   ImagePlus,
+  Images,
   Layers,
   LayoutTemplate,
   Lock,
+  MessageCircleHeart,
   LockOpen,
   Minus,
   PaintBucket,
@@ -33,6 +37,8 @@ import { parseAnim } from "@/lib/card-animation";
 import { BUTTON_STYLES } from "@/lib/card-button";
 import { deriveTheme } from "@/components/card-app/theme";
 import { makeButton } from "./button";
+import { makeSlot } from "./slot";
+import { SLOT_KINDS } from "@/lib/card-slots";
 import { uploadAsset } from "@/lib/library-actions";
 import { BACKGROUNDS, CANVAS_SIZES, FIELDS } from "./constants";
 import { fadeStops, parseHex, readFade, toHex, type FadeGradient } from "./color";
@@ -275,6 +281,31 @@ function ElementsTab({ api }: { api: EditorApi }) {
               <span className="text-[11px] text-muted">{b.label}</span>
             </button>
           ))}
+        </div>
+      </div>
+      <div>
+        <Heading sub="Kotak ini diganti dengan kandungan sebenar pada kad tetamu. Boleh dialih & diubah saiz">Kandungan kad</Heading>
+        <div className="space-y-2">
+          {SLOT_KINDS.map((k) => {
+            const Icon = { gallery: Images, video: Clapperboard, wishes: MessageCircleHeart }[k.id];
+            return (
+              <button
+                key={k.id}
+                type="button"
+                onClick={() => {
+                  const t = deriveTheme(api.canvas.toJSON() as Record<string, unknown>);
+                  api.add(makeSlot(k.id, api.size.width, api.size.height, t.accent, t.dark ? "#f4eee3" : "#1c1914"));
+                }}
+                className="flex w-full items-center gap-3 rounded-xl border border-line px-3 py-2.5 text-left transition hover:border-gold-300 hover:bg-cream/50"
+              >
+                <Icon className="size-5 shrink-0 text-gold-600" />
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium">{k.label}</span>
+                  <span className="block text-[11px] text-muted">{k.hint}</span>
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -643,12 +674,28 @@ function FieldsTab({ api }: { api: EditorApi }) {
 }
 
 // ---------- Lapisan ----------
+// Id stabil untuk setiap objek (React key) supaya baris tak "melompat" bila disusun semula.
+const layerIds = new WeakMap<FabricObject, number>();
+let layerSeq = 0;
+const layerId = (o: FabricObject) => {
+  let id = layerIds.get(o);
+  if (id === undefined) layerIds.set(o, (id = ++layerSeq));
+  return id;
+};
+
+type LayerDrag = { from: number; startY: number; pointerId: number; active: boolean; gap: number };
+
 function LayersTab({ api }: { api: EditorApi }) {
   const c = api.canvas;
   const objects = [...c.getObjects()].reverse();
   const active = c.getActiveObjects();
+  const listRef = useRef<HTMLUListElement>(null);
+  const dragRef = useRef<LayerDrag | null>(null);
+  const suppressClick = useRef(false);
+  const [drag, setDrag] = useState<{ from: number; gap: number; dy: number } | null>(null);
 
   const select = (o: FabricObject) => {
+    if (suppressClick.current) return;
     c.setActiveObject(o);
     c.requestRenderAll();
     api.refresh();
@@ -671,23 +718,108 @@ function LayersTab({ api }: { api: EditorApi }) {
     api.commit();
   };
 
+  // Indeks senarai (0 = paling depan) -> susun semula di kanvas.
+  const reorder = (from: number, gap: number) => {
+    const to = gap > from ? gap - 1 : gap;
+    if (to === from) return;
+    const o = objects[from];
+    c.moveObjectTo(o, objects.length - 1 - to);
+    c.requestRenderAll();
+    api.commit();
+  };
+
+  // Jurang (0..n) terdekat dengan kedudukan Y penunjuk.
+  const gapAt = (y: number) => {
+    const rows = listRef.current?.querySelectorAll<HTMLElement>("[data-layer-row]");
+    if (!rows) return 0;
+    let gap = rows.length;
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i].getBoundingClientRect();
+      if (y < r.top + r.height / 2) {
+        gap = i;
+        break;
+      }
+    }
+    return gap;
+  };
+
+  const autoScroll = (y: number) => {
+    let el: HTMLElement | null = listRef.current?.parentElement ?? null;
+    while (el && !(el.scrollHeight > el.clientHeight && /(auto|scroll)/.test(getComputedStyle(el).overflowY))) el = el.parentElement;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (y < r.top + 32) el.scrollTop -= 12;
+    else if (y > r.bottom - 32) el.scrollTop += 12;
+  };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLLIElement>, i: number) => {
+    if (e.button !== 0 || objects.length < 2) return;
+    if ((e.target as HTMLElement).closest("[data-nodrag]")) return;
+    dragRef.current = { from: i, startY: e.clientY, pointerId: e.pointerId, active: false, gap: i };
+  };
+  const onPointerMove = (e: React.PointerEvent<HTMLLIElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    if (!d.active) {
+      if (Math.abs(e.clientY - d.startY) < 5) return;
+      d.active = true;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }
+    e.preventDefault();
+    autoScroll(e.clientY);
+    d.gap = gapAt(e.clientY);
+    setDrag({ from: d.from, gap: d.gap, dy: e.clientY - d.startY });
+  };
+  const endDrag = (e: React.PointerEvent<HTMLLIElement>, cancel = false) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (!d.active) return;
+    setDrag(null);
+    // Elak klik "pilih" yang tercetus selepas lepaskan tetikus.
+    suppressClick.current = true;
+    setTimeout(() => (suppressClick.current = false), 0);
+    if (!cancel) reorder(d.from, d.gap);
+  };
+
+  const showLine = (gap: number) => drag && drag.gap === gap && gap !== drag.from && gap !== drag.from + 1;
+
   return (
     <div>
-      <Heading sub="Paling atas dalam senarai = paling depan di kanvas">Lapisan ({objects.length})</Heading>
+      <Heading sub="Seret baris untuk susun. Paling atas = paling depan di kanvas">Lapisan ({objects.length})</Heading>
       {objects.length === 0 ? (
         <p className="rounded-xl bg-cream p-4 text-center text-sm text-muted">Kanvas masih kosong.</p>
       ) : (
-        <ul className="space-y-1">
+        <ul ref={listRef} className={`space-y-1 ${drag ? "cursor-grabbing select-none" : ""}`}>
           {objects.map((o, i) => {
             const isActive = active.includes(o);
             const locked = !!o.get("locked");
+            const dragging = drag?.from === i;
             return (
               <li
-                key={i}
-                className={`group flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${
-                  isActive ? "border-gold-400 bg-gold-50" : "border-transparent hover:bg-cream"
+                key={layerId(o)}
+                data-layer-row
+                onPointerDown={(e) => onPointerDown(e, i)}
+                onPointerMove={onPointerMove}
+                onPointerUp={(e) => endDrag(e)}
+                onPointerCancel={(e) => endDrag(e, true)}
+                style={dragging ? { transform: `translateY(${drag.dy}px)` } : undefined}
+                className={`group relative flex touch-none items-center gap-2 rounded-lg border px-1 py-1.5 text-sm ${
+                  dragging
+                    ? "z-10 border-gold-400 bg-white shadow-lg"
+                    : isActive
+                      ? "border-gold-400 bg-gold-50"
+                      : "border-transparent hover:bg-cream"
                 }`}
               >
+                {showLine(i) && <span aria-hidden className="pointer-events-none absolute inset-x-1 -top-[3px] h-0.5 rounded bg-gold-500" />}
+                {i === objects.length - 1 && showLine(objects.length) && (
+                  <span aria-hidden className="pointer-events-none absolute inset-x-1 -bottom-[3px] h-0.5 rounded bg-gold-500" />
+                )}
+                <GripVertical
+                  className={`size-3.5 shrink-0 text-muted/60 ${objects.length > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : "opacity-0"}`}
+                  aria-hidden
+                />
                 <LayerThumb obj={o} />
                 <button type="button" onClick={() => select(o)} className={`min-w-0 flex-1 truncate text-left ${o.visible ? "" : "text-muted line-through"}`}>
                   {objectLabel(o)}
@@ -697,7 +829,7 @@ function LayersTab({ api }: { api: EditorApi }) {
                     <Sparkles className="size-3.5" aria-label="Ada animasi" />
                   </span>
                 )}
-                <div className={`items-center ${isActive ? "flex" : "hidden group-hover:flex"}`}>
+                <div data-nodrag className={`items-center ${isActive && !drag ? "flex" : "hidden group-hover:flex"}`}>
                   <IconBtn label="Ke depan" onClick={() => move(o, "up")} disabled={i === 0}>
                     <ChevronUp className="size-3.5" />
                   </IconBtn>
@@ -705,12 +837,14 @@ function LayersTab({ api }: { api: EditorApi }) {
                     <ChevronDown className="size-3.5" />
                   </IconBtn>
                 </div>
-                <IconBtn label={o.visible ? "Sembunyikan" : "Paparkan"} onClick={() => toggleVisible(o)}>
-                  {o.visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
-                </IconBtn>
-                <IconBtn label={locked ? "Buka kunci" : "Kunci"} onClick={() => toggleLock(o)}>
-                  {locked ? <Lock className="size-3.5 text-gold-700" /> : <LockOpen className="size-3.5" />}
-                </IconBtn>
+                <div data-nodrag className="flex items-center">
+                  <IconBtn label={o.visible ? "Sembunyikan" : "Paparkan"} onClick={() => toggleVisible(o)}>
+                    {o.visible ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                  </IconBtn>
+                  <IconBtn label={locked ? "Buka kunci" : "Kunci"} onClick={() => toggleLock(o)}>
+                    {locked ? <Lock className="size-3.5 text-gold-700" /> : <LockOpen className="size-3.5" />}
+                  </IconBtn>
+                </div>
               </li>
             );
           })}

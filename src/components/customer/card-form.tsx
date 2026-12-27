@@ -8,6 +8,8 @@ import { Card, CardHeader } from "@/components/admin/card";
 import { inputCls } from "@/components/admin/modal";
 import { Switch } from "@/components/admin/switch";
 import { saveMyCard, type CardInput } from "@/lib/customer-actions";
+import { videoEmbed, type SlotKind } from "@/lib/card-slots";
+import { GalleryManager } from "./gallery-manager";
 
 type FieldDef = { key: string; label: string; placeholder: string };
 
@@ -22,7 +24,19 @@ function Label({ htmlFor, children, hint }: { htmlFor?: string; children: React.
   );
 }
 
-export function CardForm({ cardId, fields, initial }: { cardId: string; fields: FieldDef[]; initial: CardInput }) {
+export function CardForm({
+  cardId,
+  fields,
+  initial,
+  slots,
+  gallery,
+}: {
+  cardId: string;
+  fields: FieldDef[];
+  initial: CardInput;
+  slots: SlotKind[];
+  gallery: { key: string; url: string }[];
+}) {
   const router = useRouter();
   const [v, setV] = useState<CardInput>(initial);
   const [error, setError] = useState<string | null>(null);
@@ -130,6 +144,39 @@ export function CardForm({ cardId, fields, initial }: { cardId: string; fields: 
         )}
       </Card>
 
+      {slots.includes("gallery") && (
+        <Card>
+          <CardHeader title="Galeri gambar" subtitle="Dipaparkan pada halaman Galeri kad anda. Tetamu boleh leret dan buka gambar penuh." />
+          <GalleryManager cardId={cardId} initial={gallery} />
+        </Card>
+      )}
+
+      {slots.includes("video") && (
+        <Card>
+          <CardHeader title="Video pra-perkahwinan" subtitle="Dipaparkan pada halaman Video kad anda" />
+          <Label htmlFor="video" hint="Tampal pautan YouTube atau Vimeo. Kosongkan jika tiada video.">Pautan video</Label>
+          <input
+            id="video"
+            type="url"
+            inputMode="url"
+            value={v.video}
+            maxLength={300}
+            placeholder="https://youtu.be/..."
+            onChange={(e) => set("video", e.target.value)}
+            aria-invalid={!!v.video.trim() && !videoEmbed(v.video)}
+            className={inputCls}
+          />
+          {v.video.trim() &&
+            (videoEmbed(v.video) ? (
+              <div className="mt-3 aspect-video overflow-hidden rounded-xl bg-black">
+                <iframe src={videoEmbed(v.video)!} title="Pratonton video" loading="lazy" allow="encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" className="size-full" />
+              </div>
+            ) : (
+              <p className="mt-2 text-xs text-red-600">Pautan ini tidak dikenali. Guna pautan YouTube atau Vimeo.</p>
+            ))}
+        </Card>
+      )}
+
       <Card>
         <CardHeader title="RSVP & ucapan" />
         <div className="space-y-5">
@@ -155,7 +202,10 @@ export function CardForm({ cardId, fields, initial }: { cardId: string; fields: 
           <div className="flex items-center justify-between gap-4 border-t border-line pt-5">
             <div>
               <p className="text-sm font-medium">Terima ucapan tetamu</p>
-              <p className="text-xs text-muted">Ucapan baharu boleh disemak dahulu sebelum dipaparkan</p>
+              <p className="text-xs text-muted">
+                Ucapan baharu boleh disemak dahulu sebelum dipaparkan
+                {slots.includes("wishes") && ". Ucapan juga dipaparkan pada halaman Ucapan kad anda."}
+              </p>
             </div>
             <Switch checked={v.wishesEnabled} onChange={(on) => set("wishesEnabled", on)} label="Terima ucapan" />
           </div>

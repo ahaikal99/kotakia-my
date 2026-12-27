@@ -32,7 +32,7 @@ function resolveKey(key: string) {
   return full.startsWith(ROOT + path.sep) ? full : null;
 }
 
-export async function saveFile(folder: "assets" | "fonts" | "songs", data: ArrayBuffer, ext: string) {
+export async function saveFile(folder: "assets" | "fonts" | "songs" | "gallery", data: ArrayBuffer, ext: string) {
   const key = `${folder}/${randomUUID()}.${ext.toLowerCase()}`;
   const full = resolveKey(key)!;
   await mkdir(/*turbopackIgnore: true*/ path.dirname(full), { recursive: true });

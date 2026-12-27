@@ -10,6 +10,7 @@ import { readSettings } from "./settings";
 import type { StoredDesign } from "./templates";
 import { FIELDS } from "@/components/editor/constants";
 import { parseMusic } from "./card-design";
+import { videoEmbed } from "./card-slots";
 
 // Data yang dihantar ke app kad tetamu. Hanya medan yang perlu dipaparkan (tiada data peribadi pemilik).
 export type CardAppData = {
@@ -24,6 +25,9 @@ export type CardAppData = {
   showBranding: boolean;
   brandName: string;
   song: { title: string; artist: string | null; url: string } | null;
+  /** Galeri gambar (URL) & video (alamat embed) untuk halaman kandungan */
+  gallery: string[];
+  video: string | null;
 };
 
 // Lagu latar yang dipilih (hanya jika masih aktif)
@@ -96,6 +100,8 @@ export const getPublicCard = cache(async function getPublicCard(slug: string): P
       showBranding: settings.kad.paparJenama,
       brandName: settings.perniagaan.namaJenama,
       song,
+      gallery: details.gallery.map(fileUrl),
+      video: videoEmbed(details.video),
     },
   };
 });
@@ -122,6 +128,8 @@ export async function getTemplateAppPreview(templateId: string): Promise<CardApp
     showBranding: settings.kad.paparJenama,
     brandName: settings.perniagaan.namaJenama,
     song: await findSong(parseMusic((t.design as StoredDesign).music).songId),
+    gallery: [],
+    video: null,
   };
 }
 

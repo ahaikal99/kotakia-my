@@ -3,15 +3,19 @@ import { deriveTheme } from "@/components/card-app/theme";
 import { DEFAULT_ANIM } from "@/lib/card-animation";
 import { makeShape, place, text } from "./fabric-utils";
 import { buttonParts, makeButton } from "./button";
+import { makeSlot } from "./slot";
 
 type Json = Record<string, unknown>;
 
-export type PagePreset = "tentatif" | "ucapan" | "doa" | "penutup" | "blank";
+export type PagePreset = "tentatif" | "ucapan" | "doa" | "galeri" | "video" | "ucapan-tetamu" | "penutup" | "blank";
 
 export const PAGE_PRESETS: { id: PagePreset; label: string; desc: string }[] = [
   { id: "tentatif", label: "Tentatif majlis", desc: "Aturcara ikut masa" },
   { id: "ucapan", label: "Kata alu-aluan", desc: "Jemputan daripada ibu bapa" },
   { id: "doa", label: "Doa pengantin", desc: "Doa dalam Arab & terjemahan" },
+  { id: "galeri", label: "Galeri gambar", desc: "Gambar dimuat naik oleh pelanggan" },
+  { id: "video", label: "Video pra-perkahwinan", desc: "Video YouTube / Vimeo pelanggan" },
+  { id: "ucapan-tetamu", label: "Ucapan tetamu", desc: "Papar ucapan & doa daripada tetamu" },
   { id: "penutup", label: "Penutup", desc: "Ucapan terima kasih" },
   { id: "blank", label: "Halaman kosong", desc: "Latar & bingkai sahaja" },
 ];
@@ -80,6 +84,22 @@ export async function buildPageJson(preset: PagePreset, W: number, H: number, ma
       { obj: text("(Riwayat Abu Daud & at-Tirmizi)", W, { size: 28, font: "Montserrat", fill: accent }), x: cx, y: H * 0.58 },
       divider(H * 0.65),
       { obj: text("Ya Allah, kurniakanlah kebahagiaan, ketenangan dan kasih sayang yang berkekalan kepada kedua-dua mempelai. Amin.", W, { size: 38, font: "Cormorant Garamond", weight: "600", width: W * 0.72, fill: ink, name: "Doa tambahan" }), x: cx, y: H * 0.75 },
+    ]);
+  }
+
+  // Halaman kandungan: tajuk + kawasan yang diganti dengan kandungan sebenar di kad tetamu
+  if (preset === "galeri" || preset === "video" || preset === "ucapan-tetamu") {
+    const c = {
+      galeri: { kicker: "KENANGAN KAMI", title: "Galeri", slot: "gallery" as const },
+      video: { kicker: "PRA-PERKAHWINAN", title: "Kisah Kami", slot: "video" as const },
+      "ucapan-tetamu": { kicker: "DOA & UCAPAN", title: "Ucapan Tetamu", slot: "wishes" as const },
+    }[preset];
+    const top = preset === "video" ? 0.26 : 0.12;
+    place(sc, [
+      { obj: text(c.kicker, W, { size: 40, font: "Montserrat", weight: "600", spacing: 500, fill: accent }), x: cx, y: H * top },
+      heading(c.title, H * (top + 0.07)),
+      divider(H * (top + 0.14)),
+      { obj: makeSlot(c.slot, W, H, accent, ink), x: cx, y: preset === "video" ? H * 0.58 : H * 0.6 },
     ]);
   }
 

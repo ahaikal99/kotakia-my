@@ -215,6 +215,8 @@ export function AnimationPreview({
       showBranding: false,
       brandName: "",
       song: song ? { title: song.title, artist: song.artist, url: song.url } : null,
+      gallery: [],
+      video: null,
     }),
     [design, fonts, song],
   );

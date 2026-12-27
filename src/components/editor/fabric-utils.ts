@@ -18,7 +18,7 @@ import { FIELD_RE, FIELDS } from "./constants";
 import { relativeSrc } from "@/lib/file-src";
 
 // Sifat tambahan yang disimpan bersama JSON design
-FabricObject.customProperties = ["name", "locked", "anim", "btn"];
+FabricObject.customProperties = ["name", "locked", "anim", "btn", "slot"];
 
 // Simpan alamat gambar sebagai relatif (Fabric guna element.src yang sentiasa penuh,
 // cth http://localhost:3000/api/files/...), supaya design boleh dipindah antara domain.

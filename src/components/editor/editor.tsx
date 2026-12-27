@@ -453,7 +453,7 @@ export function Editor({
       const c = canvasRef.current;
       if (!c) return;
       const json = await buildPageJson(preset, c.width, c.height, jsonOf("main"));
-      const label = { tentatif: "Tentatif", ucapan: "Alu-aluan", doa: "Doa", penutup: "Penutup", blank: "Halaman" }[preset];
+      const label = { tentatif: "Tentatif", ucapan: "Alu-aluan", doa: "Doa", galeri: "Galeri", video: "Video", "ucapan-tetamu": "Ucapan", penutup: "Penutup", blank: "Halaman" }[preset];
       const id = newId();
       pageJson.current.set(id, json);
       setPages((ps) => [...ps, { id, name: label, kind: "page" }]);

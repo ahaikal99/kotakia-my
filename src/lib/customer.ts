@@ -1,4 +1,5 @@
 import "server-only";
+import { designSlots } from "./card-slots";
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
@@ -119,7 +120,7 @@ export async function getMyCard(cardId: string) {
   ]);
   const details = cardDetailsSchema.parse(card.details ?? {});
   const state: CardState = !card.isPublished ? "draft" : card.expired ? "expired" : card.past ? "past" : "live";
-  return { ...card, state, design: undefined, preview: designPreview(card.design), details, title: details.title || card.templateName, rsvps: guestList, wishes: wishList, wishCount: card.wishes };
+  return { ...card, state, design: undefined, slots: designSlots(card.design), preview: designPreview(card.design), details, title: details.title || card.templateName, rsvps: guestList, wishes: wishList, wishCount: card.wishes };
 }
 export type MyCardDetail = NonNullable<Awaited<ReturnType<typeof getMyCard>>>;
 

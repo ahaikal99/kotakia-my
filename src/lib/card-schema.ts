@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GALLERY_MAX } from "./card-slots";
 
 // Maklumat majlis untuk app kad (di luar design): kalendar, lokasi, RSVP, hubungi.
 // Disimpan dalam cards.details. Setiap bahagian menu bawah hanya dipaparkan jika ada datanya.
@@ -26,6 +27,14 @@ export const cardDetailsSchema = z.object({
     })
     .default({ enabled: true, maxPax: 5 }),
   wishesEnabled: z.boolean().default(true),
+  // Galeri: kunci storan gambar yang dimuat naik pelanggan (susunan = susunan paparan)
+  gallery: z
+    .array(z.string().regex(/^gallery\/[0-9a-f-]{36}\.(jpg|png|webp)$/))
+    .max(GALLERY_MAX)
+    .catch([])
+    .default([]),
+  // Pautan video pra-perkahwinan (YouTube / Vimeo)
+  video: z.string().trim().max(300).optional(),
   // Lagu latar dari menu Lagu (dimainkan bila tetamu tekan "Buka Kad")
   songId: z.uuid().optional(),
 });

@@ -11,6 +11,8 @@ import { hashPassword, verifyPassword } from "./password";
 import { emailSchema, nameSchema, passwordSchema } from "./password-policy";
 import { hit } from "./rate-limit";
 import type { ActionResult } from "./template-actions";
+import { GALLERY_MAX, videoEmbed } from "./card-slots";
+import { deleteFile, fileUrl, saveFile } from "./storage";
 
 // Setiap action menyemak sesi pelanggan dan pemilikan rekod, kerana action boleh dipanggil terus.
 const id = z.uuid();
@@ -110,6 +112,7 @@ const cardInput = z
     rsvpDeadline: localDt,
     maxPax: z.number().int().min(1, "Minimum 1 orang").max(20, "Maksimum 20 orang"),
     wishesEnabled: z.boolean(),
+    video: text(300).refine((v) => v === "" || !!videoEmbed(v), "Pautan video tidak disokong. Guna pautan YouTube atau Vimeo."),
   })
   .refine((v) => !v.startsAt || !v.endsAt || v.endsAt > v.startsAt, { message: "Masa tamat mesti selepas masa mula", path: ["endsAt"] });
 
@@ -140,11 +143,73 @@ export async function saveMyCard(cardId: string, input: CardInput): Promise<Acti
     contacts: v.contacts,
     rsvp: { enabled: v.rsvpEnabled, deadline: v.rsvpDeadline, maxPax: v.maxPax },
     wishesEnabled: v.wishesEnabled,
+    video: v.video || undefined,
   });
   await db
     .update(cards)
     .set({ data, details, eventDate: v.startsAt ? new Date(v.startsAt) : null })
     .where(and(eq(cards.id, card.id), eq(cards.userId, me.id)));
+  refresh();
+  return ok;
+}
+
+// ---------- Galeri gambar ----------
+// Gambar disimpan terus (tanpa butang Simpan). Pelanggan mengecilkan gambar di pelayar dahulu.
+const GALLERY_BYTES = 6 * 1024 * 1024;
+
+function imageExt(b: Uint8Array) {
+  if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return "jpg";
+  if (b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return "png";
+  if (String.fromCharCode(...b.slice(0, 4)) === "RIFF" && String.fromCharCode(...b.slice(8, 12)) === "WEBP") return "webp";
+  return null;
+}
+
+async function saveGallery(cardId: string, userId: string, gallery: string[]) {
+  const [c] = await db.select({ details: cards.details }).from(cards).where(and(eq(cards.id, cardId), eq(cards.userId, userId)));
+  const details = cardDetailsSchema.parse({ ...cardDetailsSchema.parse(c?.details ?? {}), gallery });
+  await db.update(cards).set({ details }).where(and(eq(cards.id, cardId), eq(cards.userId, userId)));
+}
+
+export async function uploadGalleryPhoto(cardId: string, form: FormData): Promise<ActionResult<{ key: string; url: string }>> {
+  const me = await requireCustomer();
+  if (!hit(`galeri|${me.id}`, 60, 60 * 60 * 1000)) return fail("Terlalu banyak muat naik. Cuba lagi sebentar.");
+  const card = await ownCard(cardId, me.id);
+  if (!card) return fail("Kad tidak ditemui");
+  const file = form.get("file");
+  if (!(file instanceof File) || file.size === 0) return fail("Sila pilih gambar");
+  if (file.size > GALLERY_BYTES) return fail("Gambar terlalu besar (maksimum 6MB)");
+  const buf = await file.arrayBuffer();
+  const ext = imageExt(new Uint8Array(buf.slice(0, 12)));
+  if (!ext) return fail("Format tidak disokong. Guna JPG, PNG atau WEBP.");
+  const current = cardDetailsSchema.parse(card.details ?? {}).gallery;
+  if (current.length >= GALLERY_MAX) return fail(`Maksimum ${GALLERY_MAX} gambar`);
+  const key = await saveFile("gallery", buf, ext);
+  await saveGallery(card.id, me.id, [...current, key]);
+  refresh();
+  return { ok: true, data: { key, url: fileUrl(key) } };
+}
+
+export async function removeGalleryPhoto(cardId: string, key: string): Promise<ActionResult> {
+  const me = await requireCustomer();
+  const card = await ownCard(cardId, me.id);
+  if (!card) return fail("Kad tidak ditemui");
+  const current = cardDetailsSchema.parse(card.details ?? {}).gallery;
+  if (!current.includes(key)) return fail("Gambar tidak ditemui");
+  await saveGallery(card.id, me.id, current.filter((k) => k !== key));
+  await deleteFile(key);
+  refresh();
+  return ok;
+}
+
+// Susun semula: mesti mengandungi gambar yang sama
+export async function reorderGallery(cardId: string, keys: string[]): Promise<ActionResult> {
+  const me = await requireCustomer();
+  const card = await ownCard(cardId, me.id);
+  if (!card) return fail("Kad tidak ditemui");
+  const current = cardDetailsSchema.parse(card.details ?? {}).gallery;
+  if (!Array.isArray(keys) || keys.length !== current.length || new Set(keys).size !== keys.length || !keys.every((k) => current.includes(k)))
+    return fail("Susunan tidak sah. Muat semula halaman.");
+  await saveGallery(card.id, me.id, keys);
   refresh();
   return ok;
 }

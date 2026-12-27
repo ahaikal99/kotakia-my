@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { Check, Clock, Copy, Download, MapPin, MessageCircle, Minus, Navigation, Phone, Plus, Send } from "lucide-react";
 import { submitRsvp, submitWish, type GuestResult } from "@/lib/card-actions";
 import type { CardAppData } from "@/lib/public-card";
+import type { GuestWish } from "./slots";
 import { countdown, downloadIcs, fmtDate, fmtShort, fmtTime, googleCalendarUrl, waNumber } from "./utils";
 
 const btn = "card-accent flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3.5 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-60";
@@ -250,8 +251,8 @@ export function RsvpSheet({ data }: { data: CardAppData }) {
 }
 
 // ---------- Ucapan ----------
-export function WishesSheet({ data }: { data: CardAppData }) {
-  const [list, setList] = useState(data.wishes.map((w) => ({ ...w, mine: false, pending: false })));
+// Senarai ucapan dikongsi dengan halaman "Ucapan tetamu" (dipegang oleh CardApp)
+export function WishesSheet({ data, list, onAdd }: { data: CardAppData; list: GuestWish[]; onAdd: (w: GuestWish) => void }) {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [website, setWebsite] = useState("");
@@ -270,7 +271,7 @@ export function WishesSheet({ data }: { data: CardAppData }) {
             : { ok: true, message: "Terima kasih atas ucapan anda!", pending: false }
           : await submitWish(data.slug, { name, message, website });
       if (!res.ok) return setError(res.error);
-      setList((l) => [{ id: `me-${Date.now()}`, name, message, at: new Date().toISOString(), mine: true, pending: !!res.pending }, ...l]);
+      onAdd({ id: `me-${Date.now()}`, name, message, at: new Date().toISOString(), mine: true, pending: !!res.pending });
       setMessage("");
       setNotice(res.message);
     });

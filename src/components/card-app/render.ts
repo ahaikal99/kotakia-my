@@ -5,6 +5,10 @@ import { parseAnim, type ObjAnim } from "@/lib/card-animation";
 import { parseButton, type ButtonAction } from "@/lib/card-button";
 import { isButton, layoutButton } from "@/components/editor/button";
 import { isGifImage } from "@/components/editor/gif";
+import { parseSlot, type SlotKind } from "@/lib/card-slots";
+
+/** Kawasan kandungan (galeri / video / ucapan) dalam % kanvas, diganti dengan HTML di app kad */
+export type CardSlot = { kind: SlotKind; x: number; y: number; w: number; h: number; anim: ObjAnim | null };
 
 /** Kawasan butang yang boleh ditekan (% kanvas) */
 export type CardHotspot = { x: number; y: number; w: number; h: number; action: ButtonAction; url?: string; label: string };
@@ -51,6 +55,17 @@ async function load(json: object, W: number, H: number, values: Record<string, s
     t.initDimensions();
     t.setCoords();
   };
+  // Kawasan kandungan tidak dilukis: dikeluarkan dari kanvas, kedudukannya dipulangkan
+  const slots: CardSlot[] = [];
+  for (const o of [...sc.getObjects()]) {
+    const kind = parseSlot(o.get("slot"));
+    if (!kind) continue;
+    if (o.visible !== false) {
+      const r = o.getBoundingRect();
+      slots.push({ kind, x: (r.left / W) * 100, y: (r.top / H) * 100, w: (r.width / W) * 100, h: (r.height / H) * 100, anim: parseAnim(o.get("anim")) });
+    }
+    sc.remove(o);
+  }
   sc.getObjects().forEach((o) => {
     if (o instanceof Textbox) fill(o);
     else if (o instanceof Group) {
@@ -58,7 +73,7 @@ async function load(json: object, W: number, H: number, values: Record<string, s
       if (isButton(o)) layoutButton(o); // teks butang mungkin berubah panjang
     }
   });
-  return sc;
+  return { sc, slots };
 }
 
 // GIF: kotak tanpa putaran berpusat pada objek; putaran, flip & crop dibuat dengan CSS
@@ -97,7 +112,7 @@ function gifLayer(o: FabricImage, W: number, H: number, anim: ObjAnim | null): C
 // - objek statik berturutan selepas itu digabung dalam satu lapisan (kekalkan susunan z)
 // - GIF bergerak: lapisan <img> asal supaya pelayar memainkan animasinya
 export async function renderCardLayers(json: object, W: number, H: number, values: Record<string, string>, keepMissing: boolean) {
-  const sc = await load(json, W, H, values, keepMissing);
+  const { sc, slots } = await load(json, W, H, values, keepMissing);
   const objs = sc.getObjects();
   const bg = { color: sc.backgroundColor, image: sc.backgroundImage };
 
@@ -183,12 +198,12 @@ export async function renderCardLayers(json: object, W: number, H: number, value
     });
   }
   await sc.dispose();
-  return { full, layers, hotspots };
+  return { full, layers, hotspots, slots };
 }
 
 // Gambar pratonton halaman utama dengan nilai contoh (cth: galeri template di landing page)
 export async function renderCardPreview(json: object, W: number, H: number, values: Record<string, string>, outWidth = 540) {
-  const sc = await load(json, W, H, values, false);
+  const { sc } = await load(json, W, H, values, false);
   sc.renderAll();
   const el = sc.toCanvasElement(Math.min(1, outWidth / W));
   const url = await toBlobUrl(el, "image/jpeg", 0.86);
