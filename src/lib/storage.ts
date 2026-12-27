@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 // Storan fail tempatan (folder ./storage). Untuk production, tukar fail ini kepada
@@ -20,6 +20,9 @@ export const MIME_BY_EXT: Record<string, string> = {
   woff: "font/woff",
   ttf: "font/ttf",
   otf: "font/otf",
+  mp3: "audio/mpeg",
+  m4a: "audio/mp4",
+  aac: "audio/aac",
 };
 
 function resolveKey(key: string) {
@@ -29,7 +32,7 @@ function resolveKey(key: string) {
   return full.startsWith(ROOT + path.sep) ? full : null;
 }
 
-export async function saveFile(folder: "assets" | "fonts", data: ArrayBuffer, ext: string) {
+export async function saveFile(folder: "assets" | "fonts" | "songs", data: ArrayBuffer, ext: string) {
   const key = `${folder}/${randomUUID()}.${ext.toLowerCase()}`;
   const full = resolveKey(key)!;
   await mkdir(/*turbopackIgnore: true*/ path.dirname(full), { recursive: true });
@@ -42,6 +45,17 @@ export async function readStoredFile(key: string) {
   if (!full) return null;
   try {
     return await readFile(/*turbopackIgnore: true*/ full);
+  } catch {
+    return null;
+  }
+}
+
+export async function statStoredFile(key: string) {
+  const full = resolveKey(key);
+  if (!full) return null;
+  try {
+    const s = await stat(/*turbopackIgnore: true*/ full);
+    return s.isFile() ? { size: s.size, full } : null;
   } catch {
     return null;
   }

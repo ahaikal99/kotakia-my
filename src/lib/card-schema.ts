@@ -1,0 +1,33 @@
+import { z } from "zod";
+
+// Maklumat majlis untuk app kad (di luar design): kalendar, lokasi, RSVP, hubungi.
+// Disimpan dalam cards.details. Setiap bahagian menu bawah hanya dipaparkan jika ada datanya.
+export const cardDetailsSchema = z.object({
+  title: z.string().trim().max(120).default(""), // cth: "Walimatulurus Arif & Najihah"
+  startsAt: z.iso.datetime({ offset: true }).optional(), // ISO dengan zon waktu
+  endsAt: z.iso.datetime({ offset: true }).optional(),
+  venue: z
+    .object({
+      name: z.string().trim().max(120).default(""),
+      address: z.string().trim().max(300).default(""),
+      lat: z.number().min(-90).max(90).optional(),
+      lng: z.number().min(-180).max(180).optional(),
+    })
+    .optional(),
+  contacts: z
+    .array(z.object({ name: z.string().trim().max(60), role: z.string().trim().max(60).default(""), phone: z.string().trim().max(20) }))
+    .max(6)
+    .default([]),
+  rsvp: z
+    .object({
+      enabled: z.boolean().default(true),
+      deadline: z.iso.datetime({ offset: true }).optional(),
+      maxPax: z.number().int().min(1).max(20).default(5),
+    })
+    .default({ enabled: true, maxPax: 5 }),
+  wishesEnabled: z.boolean().default(true),
+  // Lagu latar dari menu Lagu (dimainkan bila tetamu tekan "Buka Kad")
+  songId: z.uuid().optional(),
+});
+
+export type CardDetails = z.infer<typeof cardDetailsSchema>;

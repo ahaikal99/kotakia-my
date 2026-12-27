@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { Archive, Braces, Copy, Crown, Ellipsis, FileEdit, Globe, Pencil, Trash2 } from "lucide-react";
+import { Archive, Braces, Copy, Crown, Ellipsis, FileEdit, Globe, Pencil, Smartphone, Trash2 } from "lucide-react";
 import { Pill, type PillTone } from "./card";
 import {
   deleteTemplate,
@@ -125,6 +125,14 @@ export function TemplateCard({
             </button>
             {menu && (
               <div className="absolute right-0 top-full z-20 mt-1 w-56 overflow-hidden rounded-xl border border-line bg-white py-1 text-sm shadow-xl">
+                <Link
+                  href={`/admin/pratonton/${t.id}`}
+                  target="_blank"
+                  className="flex w-full items-center gap-2.5 px-4 py-2 text-left hover:bg-cream"
+                >
+                  <Smartphone className="size-4 text-gold-700" /> Pratonton app kad
+                </Link>
+                <div className="my-1 border-t border-line" />
                 {t.status !== "published" && (
                   <MenuItem icon={<Globe className="size-4 text-emerald-600" />} onClick={() => run(() => setTemplateStatus(t.id, "published"))}>
                     Terbitkan

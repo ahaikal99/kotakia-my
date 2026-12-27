@@ -9,6 +9,7 @@ import {
   timestamp,
   index,
 } from "drizzle-orm/pg-core";
+import type { CardDetails } from "@/lib/card-schema";
 
 const timestamps = {
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
@@ -124,6 +125,8 @@ export const cards = pgTable("cards", {
   slug: text("slug").notNull().unique(), // kotakia.my/k/{slug}
   // Nilai yang pelanggan isi untuk setiap placeholder
   data: jsonb("data").$type<Record<string, string>>().notNull().default({}),
+  // Maklumat majlis untuk app kad: tarikh, lokasi, kenalan, tetapan RSVP (lihat src/lib/card-schema.ts)
+  details: jsonb("details").$type<CardDetails>().notNull().default({} as CardDetails),
   isPublished: boolean("is_published").default(false).notNull(),
   eventDate: timestamp("event_date", { withTimezone: true }),
   ...timestamps,
@@ -190,4 +193,35 @@ export const settings = pgTable("settings", {
   value: jsonb("value").notNull(),
   updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "set null" }),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
+// ---------- Ucapan tetamu (dari app kad) ----------
+export const wishStatus = pgEnum("wish_status", ["pending", "shown", "hidden", "reported"]);
+
+export const wishes = pgTable(
+  "wishes",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    cardId: uuid("card_id")
+      .references(() => cards.id, { onDelete: "cascade" })
+      .notNull(),
+    guestName: text("guest_name").notNull(),
+    message: text("message").notNull(),
+    status: wishStatus("status").default("pending").notNull(),
+    ...timestamps,
+  },
+  (t) => [index("wishes_card_idx").on(t.cardId, t.status)],
+);
+
+// ---------- Lagu latar untuk app kad ----------
+export const songs = pgTable("songs", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  title: text("title").notNull(),
+  artist: text("artist"),
+  storageKey: text("storage_key").notNull().unique(),
+  mimeType: text("mime_type").notNull(),
+  sizeBytes: integer("size_bytes").notNull(),
+  durationSec: integer("duration_sec"),
+  isActive: boolean("is_active").default(true).notNull(),
+  ...timestamps,
 });

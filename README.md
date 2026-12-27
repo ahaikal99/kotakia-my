@@ -59,3 +59,14 @@ SVG yang dimuat naik akan diberi `width`/`height` secara automatik (dari `viewBo
 
 Tetapan (perniagaan, kad, pesanan) disimpan dalam jadual `settings` sebagai JSON.
 Bentuk, had dan nilai lalai ditakrif dalam `src/lib/settings-schema.ts`. Untuk tambah tetapan baharu, tambah di situ dan dalam `FIELDS` di `src/components/admin/settings-form.tsx`.
+
+## App kad tetamu (`/k/[slug]`)
+
+Setiap kad dipaparkan seperti app telefon. Design template ialah skrin utama, dengan menu bawah: Kalendar, Lokasi, **RSVP**, Ucapan dan Hubungi.
+Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-schema.ts`). Warna app diambil secara automatik dari design.
+
+- Kad demo: `npm run db:seed:demo`, kemudian buka `/k/arif-najihah` (tambah `?untuk=Nama` untuk nama tetamu pada sampul).
+- Pratonton mana-mana template dalam bentuk app: Template → menu ⋯ → **Pratonton app kad**, atau butang **App** dalam editor.
+- Lagu latar: muat naik di **Studio Design → Lagu** (MP3 / M4A, maks 15MB), kemudian set `songId` dalam `cards.details`.
+  Lagu bermula bila tetamu tekan "Buka Kad", dijeda bila skrin dikunci, dan boleh dimatikan dengan butang muzik.
+- RSVP & ucapan disimpan ke `rsvps` / `wishes`. Ucapan mengikut tetapan "perlu diluluskan" (Tetapan → Kad & Pesanan).

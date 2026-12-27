@@ -1,12 +1,12 @@
 "use server";
 
-import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { eq, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
 import { users } from "@/db/schema";
 import { dummyHash, verifyPassword } from "./password";
+import { clientIp } from "./rate-limit";
 import { createSession, deleteSession } from "./session";
 
 export type LoginState = { error?: string; username?: string };
@@ -48,8 +48,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   const username = String(form.get("username") ?? "").trim();
   if (!parsed.success) return { error: parsed.error.issues[0].message, username };
 
-  const h = await headers();
-  const ip = h.get("x-forwarded-for")?.split(",")[0].trim() || h.get("x-real-ip") || "local";
+  const ip = await clientIp();
   const key = `${ip}|${parsed.data.username.toLowerCase()}`;
   const wait = limited(key);
   if (wait) return { error: `Terlalu banyak percubaan. Cuba lagi dalam ${wait} minit.`, username };

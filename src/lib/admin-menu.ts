@@ -7,6 +7,7 @@ import {
   LayoutTemplate,
   MailOpen,
   MessageSquareHeart,
+  Music,
   Package,
   PenTool,
   Settings,
@@ -39,6 +40,7 @@ export const adminMenu: MenuGroup[] = [
       { label: "Kategori", icon: FolderTree, href: "/admin/kategori" },
       { label: "Aset & Gambar", icon: Images, href: "/admin/aset" },
       { label: "Font", icon: Type, href: "/admin/font" },
+      { label: "Lagu", icon: Music, href: "/admin/lagu" },
     ],
   },
   {

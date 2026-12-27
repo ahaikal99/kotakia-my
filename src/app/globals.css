@@ -53,3 +53,61 @@ body {
   background-size: 16px 16px;
   background-position: 0 0, 0 8px, 8px -8px, -8px 0;
 }
+
+/* ---------- App kad tetamu (warna diterbitkan dari design) ---------- */
+.card-root {
+  -webkit-tap-highlight-color: transparent;
+}
+.card-sheet {
+  background: var(--card-surface);
+  color: var(--card-ink);
+}
+.card-soft {
+  background: color-mix(in srgb, var(--card-ink) 7%, transparent);
+}
+.card-accent {
+  background: var(--card-accent);
+  color: var(--card-on-accent);
+}
+.card-input {
+  background: color-mix(in srgb, var(--card-ink) 6%, transparent);
+  color: var(--card-ink);
+}
+.card-input::placeholder {
+  color: color-mix(in srgb, var(--card-ink) 45%, transparent);
+}
+.card-input:focus {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--card-accent) 35%, transparent);
+}
+.card-nav {
+  background: color-mix(in srgb, var(--card-surface) 82%, transparent);
+  color: var(--card-ink);
+}
+.card-nav-active {
+  color: var(--card-accent);
+  opacity: 1;
+}
+.card-nav-ring {
+  box-shadow: 0 0 0 5px var(--card-surface);
+}
+.card-cover {
+  background:
+    radial-gradient(120% 80% at 50% 0%, color-mix(in srgb, var(--card-accent) 22%, transparent), transparent 60%),
+    var(--card-surface);
+  color: var(--card-ink);
+}
+.card-fade-in {
+  animation: card-fade 0.6s ease-out;
+}
+@keyframes card-fade {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .card-root *,
+  .card-cover {
+    transition-duration: 0.01ms !important;
+    animation: none !important;
+  }
+}

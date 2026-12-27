@@ -10,6 +10,7 @@ import {
   ChevronDown,
   Download,
   Eye,
+  Smartphone,
   Maximize,
   Minus,
   Plus,
@@ -538,6 +539,17 @@ export function Editor({
           >
             <Eye className="size-4" /> Pratonton
           </button>
+          {templateId && (
+            <a
+              href={`/admin/pratonton/${templateId}`}
+              target="_blank"
+              rel="noopener"
+              title={dirty ? "Simpan dahulu untuk lihat perubahan terkini" : "Lihat design dalam app kad tetamu"}
+              className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-white/80 hover:bg-white/10 hover:text-white"
+            >
+              <Smartphone className="size-4" /> App
+            </a>
+          )}
 
           <div className="relative">
             <button

@@ -28,7 +28,7 @@ export const FIELDS = [
   { key: "nama_ibu_bapa", label: "Nama ibu bapa", sample: "Encik Hamid & Puan Zaitun" },
   { key: "nama_anak", label: "Nama anak", sample: "Muhammad Rayyan" },
   { key: "nama_majlis", label: "Nama majlis", sample: "Majlis Makan Malam Tahunan" },
-  { key: "tarikh_majlis", label: "Tarikh majlis", sample: "Sabtu, 27 Disember 2026" },
+  { key: "tarikh_majlis", label: "Tarikh majlis", sample: "Sabtu, 16 Januari 2027" },
   { key: "masa_majlis", label: "Masa majlis", sample: "11:00 pagi – 4:00 petang" },
   { key: "lokasi_majlis", label: "Lokasi majlis", sample: "Dewan Seri Melati, Shah Alam" },
 ] as const;
