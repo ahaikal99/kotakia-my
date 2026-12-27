@@ -97,3 +97,15 @@ Menu hanya muncul jika datanya ada dalam `cards.details` (lihat `src/lib/card-sc
 - **Butang**: tab **Elemen**, kemudian **Butang** (Penuh, Bulat, Garis luar, Lembut). Klik dua kali pada butang untuk tukar teks.
   Di panel kanan: warna, font, saiz, dan **Bila ditekan**: RSVP, lokasi, kalendar, ucapan, hubungi atau pautan web (https sahaja).
   Butang di halaman sampul sentiasa membuka kad. Disimpan sebagai sifat `btn` pada kumpulan (lihat `src/lib/card-button.ts`).
+
+## Landing page (`/`)
+- Template **diterbitkan** (maks. 8) dilukis di pelayar dengan nilai contoh (Arif & Najihah), bukan `{{medan}}`.
+- Kategori aktif, pakej harga (sama dengan menu Pakej), demo kad `/k/arif-najihah`.
+- Butang **Tempah** guna WhatsApp, atau emel jika tiada WhatsApp, daripada **Tetapan → Perniagaan**.
+- Data dicache (`src/lib/landing.ts`, tag `landing`) dan dikemas kini bila template, kategori atau tetapan disimpan.
+
+## Akaun pelanggan
+- `/daftar`, `/log-masuk`: emel + kata laluan (polisi sama dengan admin), had percubaan setiap IP.
+- `/akaun`: Utama (ringkasan, RSVP & ucapan terkini), **Kad Saya**, butiran kad (pautan kongsi, pautan nama tetamu, WhatsApp, papar/sembunyi ucapan, senarai RSVP + CSV), sunting kad, **Pesanan**, **Profil** (maklumat & tukar kata laluan).
+- Setiap pertanyaan & action ditapis dengan `userId` pelanggan (`src/lib/customer.ts`, `src/lib/customer-actions.ts`). Proxy melencong `/akaun` tanpa sesi ke `/log-masuk`.
+- Akaun admin tidak boleh log masuk di `/log-masuk`, dan pelanggan tidak boleh masuk `/admin`.

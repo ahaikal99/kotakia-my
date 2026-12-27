@@ -1,7 +1,8 @@
 "use server";
 
 import { requireAdmin } from "./auth";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh, revalidatePath, revalidateTag } from "next/cache";
+import { LANDING_TAG } from "./landing-tag";
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -68,6 +69,7 @@ export async function saveTemplate(input: SaveTemplateInput): Promise<ActionResu
     const [row] = await db.update(templates).set(values).where(eq(templates.id, v.id)).returning({ id: templates.id });
     if (!row) return { ok: false, error: "Template tidak ditemui" };
     revalidatePath("/admin/template");
+    revalidateTag(LANDING_TAG, "max");
     refresh();
     return { ok: true, data: row };
   }
@@ -76,6 +78,7 @@ export async function saveTemplate(input: SaveTemplateInput): Promise<ActionResu
     .values({ ...values, slug: slugify(v.name) })
     .returning({ id: templates.id });
   revalidatePath("/admin/template");
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: row };
 }
@@ -93,6 +96,7 @@ export async function setTemplateStatus(
       return { ok: false, error: "Tambah sekurang-kurangnya satu medan dinamik sebelum terbit, supaya pelanggan boleh isi maklumat." };
   }
   await db.update(templates).set({ status }).where(eq(templates.id, templateId));
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: undefined };
 }
@@ -101,6 +105,7 @@ export async function setTemplatePremium(templateId: string, isPremium: boolean)
   await requireAdmin();
   if (!id.safeParse(templateId).success) return { ok: false, error: "ID tidak sah" };
   await db.update(templates).set({ isPremium }).where(eq(templates.id, templateId));
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: undefined };
 }
@@ -110,6 +115,7 @@ export async function setTemplateCategory(templateId: string, categoryId: string
   if (!id.safeParse(templateId).success || (categoryId && !id.safeParse(categoryId).success))
     return { ok: false, error: "ID tidak sah" };
   await db.update(templates).set({ categoryId }).where(eq(templates.id, templateId));
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: undefined };
 }
@@ -146,6 +152,7 @@ export async function deleteTemplate(templateId: string): Promise<ActionResult> 
     .where(eq(cards.templateId, templateId));
   if (n > 0) return { ok: false, error: `Template ini digunakan oleh ${n} kad pelanggan. Arkibkan sahaja.` };
   await db.delete(templates).where(eq(templates.id, templateId));
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: undefined };
 }

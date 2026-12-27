@@ -132,3 +132,13 @@ export async function renderCardLayers(json: object, W: number, H: number, value
   await sc.dispose();
   return { full, layers, hotspots };
 }
+
+// Gambar pratonton halaman utama dengan nilai contoh (cth: galeri template di landing page)
+export async function renderCardPreview(json: object, W: number, H: number, values: Record<string, string>, outWidth = 540) {
+  const sc = await load(json, W, H, values, false);
+  sc.renderAll();
+  const el = sc.toCanvasElement(Math.min(1, outWidth / W));
+  const url = await toBlobUrl(el, "image/jpeg", 0.86);
+  await sc.dispose();
+  return url;
+}

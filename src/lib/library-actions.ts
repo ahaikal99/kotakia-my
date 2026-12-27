@@ -1,7 +1,8 @@
 "use server";
 
 import { requireAdmin } from "./auth";
-import { refresh, revalidatePath } from "next/cache";
+import { refresh, revalidatePath, revalidateTag } from "next/cache";
+import { LANDING_TAG } from "./landing-tag";
 import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
@@ -15,6 +16,7 @@ import type { ActionResult } from "./template-actions";
 const id = z.uuid();
 const done = (paths: string[]) => {
   paths.forEach((p) => revalidatePath(p));
+  revalidateTag(LANDING_TAG, "max"); // kategori & template dipaparkan di landing page
   refresh();
 };
 const fail = (error: string) => ({ ok: false as const, error });

@@ -40,3 +40,26 @@ export function describeDevice(ua: string | null) {
             : "";
   return os ? `${browser} · ${os}` : browser;
 }
+
+// Tarikh majlis penuh, cth: "Sabtu, 16 Januari 2027, 11:00 PG"
+const eventFmt = new Intl.DateTimeFormat("ms-MY", {
+  timeZone: "Asia/Kuala_Lumpur",
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+});
+export const fmtEvent = (d: Date | string | null | undefined) => (d ? eventFmt.format(new Date(d)) : null);
+
+const dateFmt = new Intl.DateTimeFormat("ms-MY", { timeZone: "Asia/Kuala_Lumpur", day: "numeric", month: "short", year: "numeric" });
+export const fmtDate = (d: Date | string | null | undefined) => (d ? dateFmt.format(new Date(d)) : null);
+
+// ISO -> nilai <input type="datetime-local"> dalam waktu Malaysia (UTC+8)
+export function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return "";
+  const t = new Date(iso).getTime();
+  if (Number.isNaN(t)) return "";
+  return new Date(t + 8 * 3600 * 1000).toISOString().slice(0, 16);
+}

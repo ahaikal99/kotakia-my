@@ -3,7 +3,7 @@ import { verifyToken } from "@/lib/session-token";
 
 // Semakan pantas tanpa database: token mesti bertandatangan sah dan belum tamat.
 // Ini penting kerana segmen halaman statik dihantar terus tanpa menjalankan kod server.
-// Pengesahan sebenar berlaku di server (AdminGate & requireAdmin dalam setiap action).
+// Pengesahan sebenar berlaku di server (AdminGate/CustomerGate & requireAdmin/requireCustomer dalam setiap action).
 const SESSION_COOKIE = "kotakia_session";
 
 export function proxy(req: NextRequest) {
@@ -15,8 +15,11 @@ export function proxy(req: NextRequest) {
 
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   if (!verifyToken(token)) {
-    const url = new URL("/admin/login", req.url);
-    if (pathname !== "/admin") url.searchParams.set("next", pathname + search);
+    // Kawasan pelanggan (/akaun) ke /log-masuk; kawasan admin ke /admin/login
+    const customer = pathname === "/akaun" || pathname.startsWith("/akaun/");
+    const home = customer ? "/akaun" : "/admin";
+    const url = new URL(customer ? "/log-masuk" : "/admin/login", req.url);
+    if (pathname !== home) url.searchParams.set("next", pathname + search);
     const res = NextResponse.redirect(url);
     if (token) res.cookies.delete(SESSION_COOKIE);
     return res;
@@ -25,5 +28,5 @@ export function proxy(req: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin", "/admin/:path*"],
+  matcher: ["/admin", "/admin/:path*", "/akaun", "/akaun/:path*"],
 };

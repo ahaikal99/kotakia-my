@@ -1,6 +1,7 @@
 "use server";
 
-import { refresh, revalidatePath } from "next/cache";
+import { refresh, revalidatePath, revalidateTag } from "next/cache";
+import { LANDING_TAG } from "./landing-tag";
 import { db } from "@/db";
 import { settings } from "@/db/schema";
 import { requireAdmin } from "./auth";
@@ -23,6 +24,7 @@ export async function saveSettings<K extends SettingsKey>(key: K, value: Setting
     .values({ key, value: parsed.data, updatedBy: me.id })
     .onConflictDoUpdate({ target: settings.key, set: { value: parsed.data, updatedBy: me.id, updatedAt: new Date() } });
   revalidatePath("/admin/tetapan");
+  revalidateTag(LANDING_TAG, "max");
   refresh();
   return { ok: true, data: undefined };
 }
