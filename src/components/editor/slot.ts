@@ -3,7 +3,7 @@ import { parseSlot, SLOT_KINDS, type SlotKind } from "@/lib/card-slots";
 
 // Kawasan kandungan dalam editor: kotak bergaris putus-putus + label.
 // Hanya kotak ini yang dilihat dalam editor; di kad tetamu ia diganti dengan kandungan sebenar.
-const TITLES: Record<SlotKind, string> = { gallery: "GALERI GAMBAR", video: "VIDEO PRA-PERKAHWINAN", wishes: "UCAPAN TETAMU" };
+const TITLES: Record<SlotKind, string> = { schedule: "TENTATIF MAJLIS", gallery: "GALERI GAMBAR", video: "VIDEO PRA-PERKAHWINAN", wishes: "UCAPAN TETAMU" };
 
 export const isSlot = (o: FabricObject | null | undefined) => !!o && !!parseSlot(o.get("slot"));
 

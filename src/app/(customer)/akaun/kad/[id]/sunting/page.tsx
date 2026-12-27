@@ -7,6 +7,7 @@ import { FIELDS } from "@/components/editor/constants";
 import { getMyCard } from "@/lib/customer";
 import { toLocalInput } from "@/lib/format";
 import { fileUrl } from "@/lib/storage";
+import { SAMPLE_SCHEDULE } from "@/lib/card-slots";
 
 export const metadata: Metadata = { title: "Sunting Kad" };
 
@@ -54,6 +55,8 @@ export default async function EditCardPage({ params }: PageProps<"/akaun/kad/[id
           maxPax: d.rsvp.maxPax,
           wishesEnabled: d.wishesEnabled,
           video: d.video ?? "",
+          // Belum pernah diisi: mula dengan tentatif contoh supaya mudah disunting
+          schedule: card.slots.includes("schedule") ? (d.schedule ?? SAMPLE_SCHEDULE) : undefined,
         }}
       />
     </div>

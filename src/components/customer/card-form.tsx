@@ -3,12 +3,12 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { CheckCircle2, LoaderCircle, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, CheckCircle2, LoaderCircle, Plus, Trash2 } from "lucide-react";
 import { Card, CardHeader } from "@/components/admin/card";
 import { inputCls } from "@/components/admin/modal";
 import { Switch } from "@/components/admin/switch";
 import { saveMyCard, type CardInput } from "@/lib/customer-actions";
-import { videoEmbed, type SlotKind } from "@/lib/card-slots";
+import { SCHEDULE_MAX, videoEmbed, type SlotKind } from "@/lib/card-slots";
 import { GalleryManager } from "./gallery-manager";
 
 type FieldDef = { key: string; label: string; placeholder: string };
@@ -47,6 +47,13 @@ export function CardForm({
     setV((o) => ({ ...o, [k]: val }));
   };
   const contacts = v.contacts;
+  const schedule = v.schedule ?? [];
+  const setRow = (i: number, patch: Partial<(typeof schedule)[number]>) => set("schedule", schedule.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const moveRow = (i: number, d: -1 | 1) => {
+    const next = [...schedule];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    set("schedule", next);
+  };
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,6 +150,45 @@ export function CardForm({
           </div>
         )}
       </Card>
+
+      {v.schedule && (
+        <Card>
+          <CardHeader
+            title="Tentatif majlis"
+            subtitle={`Dipaparkan pada halaman Tentatif kad anda (maksimum ${SCHEDULE_MAX} baris)`}
+            action={
+              schedule.length < SCHEDULE_MAX && (
+                <button type="button" onClick={() => set("schedule", [...schedule, { time: "", title: "" }])} className="inline-flex items-center gap-1.5 rounded-xl border border-line px-3 py-2 text-sm font-semibold hover:border-gold-300">
+                  <Plus className="size-4" /> Tambah
+                </button>
+              )
+            }
+          />
+          {schedule.length === 0 ? (
+            <p className="rounded-xl bg-cream py-6 text-center text-sm text-muted">Tiada aturcara. Tetamu akan melihat &quot;Tentatif majlis akan dikemas kini&quot;.</p>
+          ) : (
+            <ol className="space-y-2">
+              {schedule.map((r, i) => (
+                <li key={i} className="grid items-center gap-2 rounded-xl bg-cream p-3 sm:grid-cols-[10rem_1fr_auto]">
+                  <input aria-label={`Masa ${i + 1}`} value={r.time} maxLength={40} placeholder="11:00 pagi" onChange={(e) => setRow(i, { time: e.target.value })} className={inputCls} />
+                  <input aria-label={`Acara ${i + 1}`} value={r.title} maxLength={80} placeholder="Nama acara" onChange={(e) => setRow(i, { title: e.target.value })} className={inputCls} />
+                  <div className="flex items-center justify-end gap-0.5">
+                    <button type="button" aria-label={`Alih baris ${i + 1} ke atas`} disabled={i === 0} onClick={() => moveRow(i, -1)} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-white hover:text-ink disabled:opacity-30">
+                      <ArrowUp className="size-4" />
+                    </button>
+                    <button type="button" aria-label={`Alih baris ${i + 1} ke bawah`} disabled={i === schedule.length - 1} onClick={() => moveRow(i, 1)} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-white hover:text-ink disabled:opacity-30">
+                      <ArrowDown className="size-4" />
+                    </button>
+                    <button type="button" aria-label={`Buang baris ${i + 1}`} onClick={() => set("schedule", schedule.filter((_, j) => j !== i))} className="grid size-9 place-items-center rounded-xl text-muted hover:bg-red-50 hover:text-red-600">
+                      <Trash2 className="size-4" />
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Card>
+      )}
 
       {slots.includes("gallery") && (
         <Card>

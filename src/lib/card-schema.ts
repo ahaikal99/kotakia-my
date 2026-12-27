@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { GALLERY_MAX } from "./card-slots";
+import { GALLERY_MAX, SAMPLE_SCHEDULE, SCHEDULE_MAX } from "./card-slots";
 
 // Maklumat majlis untuk app kad (di luar design): kalendar, lokasi, RSVP, hubungi.
 // Disimpan dalam cards.details. Setiap bahagian menu bawah hanya dipaparkan jika ada datanya.
@@ -33,6 +33,12 @@ export const cardDetailsSchema = z.object({
     .max(GALLERY_MAX)
     .catch([])
     .default([]),
+  // Tentatif majlis (undefined = belum diisi pelanggan)
+  schedule: z
+    .array(z.object({ time: z.string().trim().max(40), title: z.string().trim().max(80) }))
+    .max(SCHEDULE_MAX)
+    .optional()
+    .catch(undefined),
   // Pautan video pra-perkahwinan (YouTube / Vimeo)
   video: z.string().trim().max(300).optional(),
   // Lagu latar dari menu Lagu (dimainkan bila tetamu tekan "Buka Kad")
@@ -53,4 +59,5 @@ export const SAMPLE_DETAILS: CardDetails = cardDetailsSchema.parse({
   ],
   rsvp: { enabled: true, maxPax: 5 },
   wishesEnabled: true,
+  schedule: SAMPLE_SCHEDULE,
 });

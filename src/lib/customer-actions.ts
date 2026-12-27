@@ -11,7 +11,7 @@ import { hashPassword, verifyPassword } from "./password";
 import { emailSchema, nameSchema, passwordSchema } from "./password-policy";
 import { hit } from "./rate-limit";
 import type { ActionResult } from "./template-actions";
-import { GALLERY_MAX, videoEmbed } from "./card-slots";
+import { GALLERY_MAX, SCHEDULE_MAX, videoEmbed } from "./card-slots";
 import { deleteFile, fileUrl, saveFile } from "./storage";
 
 // Setiap action menyemak sesi pelanggan dan pemilikan rekod, kerana action boleh dipanggil terus.
@@ -112,6 +112,13 @@ const cardInput = z
     rsvpDeadline: localDt,
     maxPax: z.number().int().min(1, "Minimum 1 orang").max(20, "Maksimum 20 orang"),
     wishesEnabled: z.boolean(),
+    // Tentatif: baris kosong diabaikan; undefined = tidak disunting (kekalkan)
+    schedule: z
+      .array(z.object({ time: text(40), title: text(80) }))
+      .transform((rows) => rows.filter((r) => r.time || r.title))
+      .refine((rows) => rows.every((r) => r.title), "Setiap baris tentatif perlu ada nama acara")
+      .refine((rows) => rows.length <= SCHEDULE_MAX, `Maksimum ${SCHEDULE_MAX} baris tentatif`)
+      .optional(),
     video: text(300).refine((v) => v === "" || !!videoEmbed(v), "Pautan video tidak disokong. Guna pautan YouTube atau Vimeo."),
   })
   .refine((v) => !v.startsAt || !v.endsAt || v.endsAt > v.startsAt, { message: "Masa tamat mesti selepas masa mula", path: ["endsAt"] });
@@ -144,6 +151,7 @@ export async function saveMyCard(cardId: string, input: CardInput): Promise<Acti
     rsvp: { enabled: v.rsvpEnabled, deadline: v.rsvpDeadline, maxPax: v.maxPax },
     wishesEnabled: v.wishesEnabled,
     video: v.video || undefined,
+    schedule: v.schedule ?? old.schedule,
   });
   await db
     .update(cards)

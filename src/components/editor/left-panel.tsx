@@ -17,6 +17,7 @@ import {
   Images,
   Layers,
   LayoutTemplate,
+  ListOrdered,
   Lock,
   MessageCircleHeart,
   LockOpen,
@@ -287,7 +288,7 @@ function ElementsTab({ api }: { api: EditorApi }) {
         <Heading sub="Kotak ini diganti dengan kandungan sebenar pada kad tetamu. Boleh dialih & diubah saiz">Kandungan kad</Heading>
         <div className="space-y-2">
           {SLOT_KINDS.map((k) => {
-            const Icon = { gallery: Images, video: Clapperboard, wishes: MessageCircleHeart }[k.id];
+            const Icon = { schedule: ListOrdered, gallery: Images, video: Clapperboard, wishes: MessageCircleHeart }[k.id];
             return (
               <button
                 key={k.id}

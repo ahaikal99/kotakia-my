@@ -177,6 +177,7 @@ export function CardApp({ data, guest, embedded }: { data: CardAppData; guest?: 
                   slot={slot}
                   seen={seen}
                   preview={data.mode === "preview"}
+                  schedule={d.schedule ?? []}
                   gallery={data.gallery}
                   video={data.video}
                   wishes={wishList}

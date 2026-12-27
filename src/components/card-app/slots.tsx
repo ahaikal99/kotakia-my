@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Clapperboard, ImageIcon, MessageCircleHeart, PenLine, X } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, Clapperboard, ImageIcon, MessageCircleHeart, PenLine, X } from "lucide-react";
 import type { CardSlot } from "./render";
+import type { ScheduleItem } from "@/lib/card-slots";
 
 export type GuestWish = { id: string; name: string; message: string; at: string; mine?: boolean; pending?: boolean };
 
@@ -10,6 +11,7 @@ type SlotProps = {
   slot: CardSlot;
   seen: boolean;
   preview: boolean;
+  schedule: ScheduleItem[];
   gallery: string[];
   video: string | null;
   wishes: GuestWish[];
@@ -26,6 +28,7 @@ export function SlotView(p: SlotProps) {
       className={`absolute z-10 transition duration-700 ease-out ${p.seen ? "translate-y-0 opacity-100" : "translate-y-3 opacity-0"}`}
       style={{ left: `${slot.x}%`, top: `${slot.y}%`, width: `${slot.w}%`, height: `${slot.h}%` }}
     >
+      {slot.kind === "schedule" && <ScheduleSlot items={p.schedule} />}
       {slot.kind === "gallery" && <GallerySlot photos={p.gallery} preview={p.preview} onPhoto={p.onPhoto} />}
       {slot.kind === "video" && <VideoSlot src={p.video} preview={p.preview} />}
       {slot.kind === "wishes" && <WishesSlot list={p.wishes} open={p.wishesOpen} onWrite={p.onWrite} />}
@@ -38,6 +41,27 @@ function Empty({ icon: Icon, children }: { icon: typeof ImageIcon; children: Rea
     <div className="card-soft flex size-full flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center text-sm opacity-80">
       <Icon className="size-7 opacity-60" />
       <p>{children}</p>
+    </div>
+  );
+}
+
+// ---------- Tentatif: senarai masa & acara (saiz huruf ikut lebar kawasan) ----------
+function ScheduleSlot({ items }: { items: ScheduleItem[] }) {
+  if (!items.length) return <Empty icon={CalendarClock}>Tentatif majlis akan dikemas kini</Empty>;
+  return (
+    <div className="size-full [container-type:size]">
+      <ol className="flex size-full flex-col justify-evenly overflow-y-auto overscroll-contain text-center [scrollbar-width:none]" aria-label="Tentatif majlis">
+        {items.map((it, i) => (
+          <li key={i} className="py-[1.6cqw]">
+            {it.time && (
+              <p className="text-[clamp(10px,4.2cqw,15px)] font-semibold uppercase tracking-[0.14em]" style={{ color: "var(--card-accent)" }}>
+                {it.time}
+              </p>
+            )}
+            <p className="mt-[0.6cqw] break-words font-serif text-[clamp(14px,7cqw,26px)] font-semibold leading-tight">{it.title}</p>
+          </li>
+        ))}
+      </ol>
     </div>
   );
 }

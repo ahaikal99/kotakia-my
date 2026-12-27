@@ -1,17 +1,31 @@
 // "Kawasan kandungan" dalam design: objek bertanda `slot` yang di kad tetamu diganti
 // dengan kandungan sebenar (galeri gambar, video, senarai ucapan). Dikongsi editor, pelayan & app kad.
 
-export type SlotKind = "gallery" | "video" | "wishes";
+export type SlotKind = "schedule" | "gallery" | "video" | "wishes";
 
 export const SLOT_KINDS: { id: SlotKind; label: string; hint: string }[] = [
+  { id: "schedule", label: "Kawasan tentatif", hint: "Aturcara majlis yang diisi pelanggan dipaparkan di sini" },
   { id: "gallery", label: "Kawasan galeri", hint: "Gambar daripada pelanggan dipaparkan di sini" },
   { id: "video", label: "Kawasan video", hint: "Video pra-perkahwinan dipaparkan di sini" },
   { id: "wishes", label: "Kawasan ucapan", hint: "Ucapan tetamu dipaparkan di sini" },
 ];
 
 export const GALLERY_MAX = 12;
+export const SCHEDULE_MAX = 12;
 
-export const parseSlot = (v: unknown): SlotKind | null => (v === "gallery" || v === "video" || v === "wishes" ? v : null);
+export type ScheduleItem = { time: string; title: string };
+
+// Tentatif contoh: untuk pratonton & nilai awal borang pelanggan
+export const SAMPLE_SCHEDULE: ScheduleItem[] = [
+  { time: "11:00 pagi", title: "Ketibaan tetamu" },
+  { time: "12:30 tengah hari", title: "Ketibaan pengantin" },
+  { time: "1:00 petang", title: "Jamuan makan beradab" },
+  { time: "2:30 petang", title: "Sesi bergambar" },
+  { time: "4:00 petang", title: "Majlis bersurai" },
+];
+
+export const parseSlot = (v: unknown): SlotKind | null =>
+  v === "schedule" || v === "gallery" || v === "video" || v === "wishes" ? v : null;
 
 // Jenis kawasan yang digunakan dalam design (semua halaman + sampul)
 export function designSlots(design: unknown): SlotKind[] {

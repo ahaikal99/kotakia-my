@@ -10,7 +10,7 @@ type Json = Record<string, unknown>;
 export type PagePreset = "tentatif" | "ucapan" | "doa" | "galeri" | "video" | "ucapan-tetamu" | "penutup" | "blank";
 
 export const PAGE_PRESETS: { id: PagePreset; label: string; desc: string }[] = [
-  { id: "tentatif", label: "Tentatif majlis", desc: "Aturcara ikut masa" },
+  { id: "tentatif", label: "Tentatif majlis", desc: "Aturcara ikut masa, diisi oleh pelanggan" },
   { id: "ucapan", label: "Kata alu-aluan", desc: "Jemputan daripada ibu bapa" },
   { id: "doa", label: "Doa pengantin", desc: "Doa dalam Arab & terjemahan" },
   { id: "galeri", label: "Galeri gambar", desc: "Gambar dimuat naik oleh pelanggan" },
@@ -41,23 +41,13 @@ export async function buildPageJson(preset: PagePreset, W: number, H: number, ma
   const heading = (s: string, y: number) => ({ obj: text(s, W, { size: 120, font: "Great Vibes", fill: ink, name: "Tajuk halaman" }), x: cx, y });
   const divider = (y: number) => ({ obj: makeShape("divider", accent), x: cx, y });
 
+  // Tentatif: senarai masa & acara diisi oleh pelanggan (Kawasan tentatif)
   if (preset === "tentatif") {
-    const rows: [string, string][] = [
-      ["11:00 pagi", "Ketibaan tetamu"],
-      ["12:30 tengah hari", "Ketibaan pengantin"],
-      ["1:00 petang", "Jamuan makan beradab"],
-      ["2:30 petang", "Sesi bergambar"],
-      ["4:00 petang", "Majlis bersurai"],
-    ];
     place(sc, [
       { obj: text("ATURCARA", W, { size: 40, font: "Montserrat", weight: "600", spacing: 500, fill: accent }), x: cx, y: H * 0.14 },
       heading("Tentatif Majlis", H * 0.21),
       divider(H * 0.28),
-      ...rows.flatMap(([t, a], i) => [
-        { obj: text(t, W, { size: 34, font: "Montserrat", weight: "600", spacing: 100, fill: accent, name: `Masa ${i + 1}` }), x: cx, y: H * (0.35 + i * 0.105) },
-        { obj: text(a, W, { size: 50, font: "Cormorant Garamond", weight: "600", fill: ink, name: `Acara ${i + 1}` }), x: cx, y: H * (0.385 + i * 0.105) },
-      ]),
-      divider(H * 0.88),
+      { obj: makeSlot("schedule", W, H, accent, ink), x: cx, y: H * 0.6 },
     ]);
   }
 
