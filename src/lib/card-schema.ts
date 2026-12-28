@@ -43,6 +43,8 @@ export const cardDetailsSchema = z.object({
   video: z.string().trim().max(300).optional(),
   // Lagu latar dari menu Lagu (dimainkan bila tetamu tekan "Buka Kad")
   songId: z.uuid().optional(),
+  // Pelanggan memilih "Tanpa lagu": tiada muzik walaupun template ada lagu
+  songOff: z.boolean().optional().catch(undefined),
 });
 
 export type CardDetails = z.infer<typeof cardDetailsSchema>;

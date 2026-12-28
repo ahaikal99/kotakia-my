@@ -82,8 +82,8 @@ export const getPublicCard = cache(async function getPublicCard(slug: string): P
       .limit(50),
     db.execute<{ n: number }>(sql`select coalesce(sum(pax), 0)::int as n from rsvps where card_id = ${row.id} and attending`),
     activeFonts(),
-    // Lagu khusus kad (pilihan pelanggan) mengatasi lagu template
-    findSong(details.songId ?? parseMusic((row.design as StoredDesign).music).songId),
+    // Lagu khusus kad (pilihan pelanggan) mengatasi lagu template; songOff = tanpa lagu
+    details.songOff ? null : findSong(details.songId ?? parseMusic((row.design as StoredDesign).music).songId),
   ]);
 
   return {

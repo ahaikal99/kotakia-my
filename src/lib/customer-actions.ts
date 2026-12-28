@@ -4,7 +4,7 @@ import { refresh } from "next/cache";
 import { and, eq, ne, sql } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { cards, sessions, templates, users, wishes } from "@/db/schema";
+import { cards, sessions, songs, templates, users, wishes } from "@/db/schema";
 import { requireCustomer } from "./customer";
 import { cardDetailsSchema } from "./card-schema";
 import { hashPassword, verifyPassword } from "./password";
@@ -120,6 +120,8 @@ const cardInput = z
       .refine((rows) => rows.length <= SCHEDULE_MAX, `Maksimum ${SCHEDULE_MAX} baris tentatif`)
       .optional(),
     video: text(300).refine((v) => v === "" || !!videoEmbed(v), "Pautan video tidak disokong. Guna pautan YouTube atau Vimeo."),
+    // Lagu latar: "template" = ikut lagu template, "none" = tanpa lagu, atau ID lagu dari menu Lagu
+    song: z.union([z.literal("template"), z.literal("none"), z.uuid("Lagu tidak sah")]),
   })
   .refine((v) => !v.startsAt || !v.endsAt || v.endsAt > v.startsAt, { message: "Masa tamat mesti selepas masa mula", path: ["endsAt"] });
 
@@ -132,13 +134,17 @@ export async function saveMyCard(cardId: string, input: CardInput): Promise<Acti
   const p = cardInput.safeParse(input);
   if (!p.success) return fail(p.error.issues[0].message);
   const v = p.data;
+  if (v.song !== "template" && v.song !== "none") {
+    const [s] = await db.select({ id: songs.id }).from(songs).where(and(eq(songs.id, v.song), eq(songs.isActive, true)));
+    if (!s) return fail("Lagu ini tidak lagi tersedia. Sila pilih lagu lain.");
+  }
 
   // Hanya medan yang wujud dalam template disimpan (abaikan kunci lain)
   const allowed = new Set(card.fields);
   const data = Object.fromEntries(Object.entries(v.values).filter(([k]) => allowed.has(k)));
   const old = cardDetailsSchema.parse(card.details ?? {});
   const details = cardDetailsSchema.parse({
-    ...old, // kekalkan songId & tetapan lain yang ditetapkan admin
+    ...old, // kekalkan galeri & tetapan lain yang tidak disunting dalam borang ini
     title: v.title,
     startsAt: v.startsAt,
     endsAt: v.endsAt,
@@ -152,6 +158,8 @@ export async function saveMyCard(cardId: string, input: CardInput): Promise<Acti
     wishesEnabled: v.wishesEnabled,
     video: v.video || undefined,
     schedule: v.schedule ?? old.schedule,
+    songId: v.song === "template" || v.song === "none" ? undefined : v.song,
+    songOff: v.song === "none" ? true : undefined,
   });
   await db
     .update(cards)

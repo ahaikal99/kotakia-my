@@ -5,10 +5,12 @@ import { redirect } from "next/navigation";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { q } from "@/db/sql";
 import { db } from "@/db";
-import { cards, orders, packages, payments, rsvps, templates, users, wishes } from "@/db/schema";
+import { cards, orders, packages, payments, rsvps, songs, templates, users, wishes } from "@/db/schema";
 import { getSessionUser } from "./session";
 import { cardDetailsSchema } from "./card-schema";
 import { readSettings } from "./settings";
+import { parseMusic } from "./card-design";
+import { fileUrl } from "./storage";
 import type { StoredDesign } from "./templates";
 import { FIELDS } from "@/components/editor/constants";
 
@@ -120,7 +122,7 @@ export async function getMyCard(cardId: string) {
   ]);
   const details = cardDetailsSchema.parse(card.details ?? {});
   const state: CardState = !card.isPublished ? "draft" : card.expired ? "expired" : card.past ? "past" : "live";
-  return { ...card, state, design: undefined, slots: designSlots(card.design), preview: designPreview(card.design), details, title: details.title || card.templateName, rsvps: guestList, wishes: wishList, wishCount: card.wishes };
+  return { ...card, state, design: undefined, templateSongId: parseMusic((card.design as StoredDesign | null)?.music).songId ?? null, slots: designSlots(card.design), preview: designPreview(card.design), details, title: details.title || card.templateName, rsvps: guestList, wishes: wishList, wishCount: card.wishes };
 }
 export type MyCardDetail = NonNullable<Awaited<ReturnType<typeof getMyCard>>>;
 
@@ -223,3 +225,15 @@ export async function contactLink(message: string) {
   if (biz.emelSokongan) return `mailto:${biz.emelSokongan}?subject=${encodeURIComponent(message)}`;
   return "/#harga";
 }
+
+// Lagu yang boleh dipilih pelanggan untuk kad mereka (lagu aktif dari menu Lagu admin)
+export async function listSongChoices() {
+  await requireCustomer();
+  const rows = await db
+    .select({ id: songs.id, title: songs.title, artist: songs.artist, durationSec: songs.durationSec, key: songs.storageKey })
+    .from(songs)
+    .where(eq(songs.isActive, true))
+    .orderBy(songs.title);
+  return rows.map(({ key, ...r }) => ({ ...r, url: fileUrl(key) }));
+}
+export type SongChoice = Awaited<ReturnType<typeof listSongChoices>>[number];

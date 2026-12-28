@@ -9,7 +9,9 @@ import { inputCls } from "@/components/admin/modal";
 import { Switch } from "@/components/admin/switch";
 import { saveMyCard, type CardInput } from "@/lib/customer-actions";
 import { SCHEDULE_MAX, videoEmbed, type SlotKind } from "@/lib/card-slots";
+import type { SongChoice } from "@/lib/customer";
 import { GalleryManager } from "./gallery-manager";
+import { SongPicker } from "./song-picker";
 
 type FieldDef = { key: string; label: string; placeholder: string };
 
@@ -30,12 +32,16 @@ export function CardForm({
   initial,
   slots,
   gallery,
+  songs,
+  templateSong,
 }: {
   cardId: string;
   fields: FieldDef[];
   initial: CardInput;
   slots: SlotKind[];
   gallery: { key: string; url: string }[];
+  songs: SongChoice[];
+  templateSong: SongChoice | null;
 }) {
   const router = useRouter();
   const [v, setV] = useState<CardInput>(initial);
@@ -222,6 +228,11 @@ export function CardForm({
             ))}
         </Card>
       )}
+
+      <Card>
+        <CardHeader title="Lagu latar" subtitle="Dimainkan bila tetamu membuka kad anda. Tekan ▶ untuk dengar dahulu." />
+        <SongPicker songs={songs} templateSong={templateSong} value={v.song} onChange={(s) => set("song", s)} />
+      </Card>
 
       <Card>
         <CardHeader title="RSVP & ucapan" />
