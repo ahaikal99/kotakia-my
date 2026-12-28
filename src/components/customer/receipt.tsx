@@ -79,12 +79,12 @@ export function Receipt({ o, biz }: { o: ReceiptOrder; biz: Settings["perniagaan
               <p className="font-semibold">Kad jemputan digital: Pakej {o.packageName}</p>
               <p className="text-muted">{o.cardTitle}</p>
               <p className="text-xs text-muted">
-                Template {o.templateName} · kotakia.my/k/{o.cardSlug}
+                Template: {o.templateName} · kotakia.my/k/{o.cardSlug}
                 {o.activeDays ? ` · aktif ${durationLabel(o.activeDays)}` : ""}
               </p>
             </td>
             <td className="py-4 text-right">1</td>
-            <td className="py-4 text-right tabular-nums">{fmtRM2(o.subtotalCents)}</td>
+            <td className="py-4 pl-3 text-right whitespace-nowrap tabular-nums">{fmtRM2(o.subtotalCents)}</td>
           </tr>
         </tbody>
       </table>
