@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, CircleHelp, LogOut, Menu, Search, X } from "lucide-react";
 import { logout } from "@/lib/auth-actions";
 import { Sidebar } from "./sidebar";
+import { SessionIdle } from "@/components/session-idle";
 
 export type ShellUser = { name: string; username: string | null };
 
@@ -12,6 +13,7 @@ export function AdminShell({ children, user, badges }: { children: React.ReactNo
 
   return (
     <div className="flex min-h-screen bg-cream">
+      {user && <SessionIdle loginPath="/admin/login" />}
       {/* Sidebar desktop */}
       <aside className="fixed inset-y-0 left-0 hidden w-64 lg:block print:hidden">
         <Sidebar badges={badges} />

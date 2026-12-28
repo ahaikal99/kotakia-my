@@ -69,7 +69,7 @@ export async function login(_prev: LoginState, form: FormData): Promise<LoginSta
   fails.delete(key);
   // Hanya dedahkan status ini selepas kata laluan terbukti betul
   if (!user.isActive) return { error: "Akaun ini telah dinyahaktifkan. Hubungi pentadbir lain.", username };
-  await createSession(user.id, form.get("remember") === "on");
+  await createSession(user.id);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
   redirect(safeNext(form.get("next")));
 }

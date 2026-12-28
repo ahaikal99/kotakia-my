@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { sessions, users } from "@/db/schema";
 import { requireAdmin } from "./auth";
 import { describeDevice, fmtDateTime } from "./format";
+import { sessionAlive } from "./session";
+import { IDLE_MINUTES } from "./session-config";
 
 export async function listAdmins() {
   const me = await requireAdmin();
@@ -17,7 +19,7 @@ export async function listAdmins() {
       lastLoginAt: users.lastLoginAt,
       createdAt: users.createdAt,
       // Nama jadual ditulis penuh: Drizzle tidak melayakkan lajur dalam subquery
-      activeSessions: sql<number>`(select count(*)::int from "sessions" s where s."user_id" = "users"."id" and s."expires_at" > now())`,
+      activeSessions: sql<number>`(select count(*)::int from "sessions" s where s."user_id" = "users"."id" and s."expires_at" > now() and s."last_seen_at" > now() - make_interval(mins => ${IDLE_MINUTES}))`,
     })
     .from(users)
     .where(eq(users.role, "admin"))
@@ -36,16 +38,16 @@ export type AdminRow = Awaited<ReturnType<typeof listAdmins>>[number];
 export async function listMySessions() {
   const me = await requireAdmin();
   const rows = await db
-    .select({ id: sessions.id, userAgent: sessions.userAgent, createdAt: sessions.createdAt, expiresAt: sessions.expiresAt })
+    .select({ id: sessions.id, userAgent: sessions.userAgent, createdAt: sessions.createdAt, lastSeenAt: sessions.lastSeenAt })
     .from(sessions)
-    .where(sql`${sessions.userId} = ${me.id} and ${sessions.expiresAt} > now()`)
+    .where(sql`${sessions.userId} = ${me.id} and ${sessionAlive}`)
     .orderBy(desc(sessions.createdAt));
   return rows.map((r) => ({
     // Jangan hantar hash sesi penuh ke pelayar: cukup 12 aksara untuk dikenal pasti
     ref: r.id.slice(0, 12),
     device: describeDevice(r.userAgent),
     createdAt: fmtDateTime(r.createdAt)!,
-    expiresAt: fmtDateTime(r.expiresAt)!,
+    lastSeenAt: fmtDateTime(r.lastSeenAt)!,
     current: r.id === me.sessionId,
   }));
 }

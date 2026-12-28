@@ -56,7 +56,7 @@ export async function register(_prev: AuthState, form: FormData): Promise<AuthSt
     .returning({ id: users.id });
   if (!user) return { error: "Emel ini sudah didaftarkan. Sila log masuk.", fields };
 
-  await createSession(user.id, true);
+  await createSession(user.id);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
   redirect("/akaun?baru=1");
 }
@@ -88,7 +88,7 @@ export async function customerLogin(_prev: AuthState, form: FormData): Promise<A
   if (user.role !== "customer") return { error: "Ini akaun pentadbir. Sila log masuk melalui panel admin.", fields: { email } };
   if (!user.isActive) return { error: "Akaun ini telah dinyahaktifkan. Sila hubungi kami.", fields: { email } };
 
-  await createSession(user.id, form.get("remember") === "on");
+  await createSession(user.id);
   await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
   redirect(safeNext(form.get("next")));
 }

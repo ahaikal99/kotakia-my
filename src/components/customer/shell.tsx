@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LogOut, Sparkles } from "lucide-react";
 import { NavLinks } from "./nav-links";
+import { SessionIdle } from "@/components/session-idle";
 import { customerLogout } from "@/lib/customer-auth-actions";
 
 type ShellUser = { name: string; email: string } | null;
@@ -22,6 +23,7 @@ export function CustomerShell({ user, children }: { user: ShellUser; children: R
 
   return (
     <div className="min-h-screen bg-cream">
+      {user && <SessionIdle loginPath="/log-masuk" />}
       {/* Cahaya emas lembut di latar */}
       <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 h-80 bg-[radial-gradient(60%_100%_at_70%_0%,rgb(232_212_166/0.35),transparent)] print:hidden" />
 

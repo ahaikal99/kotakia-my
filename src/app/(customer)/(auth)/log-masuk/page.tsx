@@ -21,6 +21,6 @@ export default function LoginPage({ searchParams }: PageProps<"/log-masuk">) {
 // Sudah log masuk: terus ke akaun. ?next= membawa kembali ke halaman asal.
 async function LoginSection({ searchParams }: { searchParams: PageProps<"/log-masuk">["searchParams"] }) {
   if (await getCustomer()) redirect("/akaun");
-  const { next } = await searchParams;
-  return <CustomerLoginForm next={typeof next === "string" ? next : "/akaun"} />;
+  const { next, tamat } = await searchParams;
+  return <CustomerLoginForm next={typeof next === "string" ? next : "/akaun"} expired={tamat === "1"} />;
 }

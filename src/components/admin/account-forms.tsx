@@ -146,7 +146,7 @@ export function ChangePasswordForm() {
   );
 }
 
-type SessionRow = { ref: string; device: string; createdAt: string; expiresAt: string; current: boolean };
+type SessionRow = { ref: string; device: string; createdAt: string; lastSeenAt: string; current: boolean };
 
 export function SessionsList({ sessions }: { sessions: SessionRow[] }) {
   const [error, setError] = useState<string | null>(null);
@@ -190,7 +190,7 @@ export function SessionsList({ sessions }: { sessions: SessionRow[] }) {
                 {s.device}
                 {s.current && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-700">Peranti ini</span>}
               </p>
-              <p className="text-xs text-muted">Log masuk {s.createdAt} · tamat {s.expiresAt}</p>
+              <p className="text-xs text-muted">Log masuk {s.createdAt} · aktif terakhir {s.lastSeenAt}</p>
             </div>
             <Button
               variant="ghost"

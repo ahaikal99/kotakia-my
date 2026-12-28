@@ -64,6 +64,6 @@ export default function AdminLoginPage({ searchParams }: PageProps<"/admin/login
 // Jika sudah log masuk, terus ke panel. Baca ?next= untuk kembali ke halaman asal.
 async function LoginSection({ searchParams }: { searchParams: PageProps<"/admin/login">["searchParams"] }) {
   if (await getAdmin()) redirect("/admin");
-  const { next } = await searchParams;
-  return <LoginForm next={typeof next === "string" ? next : "/admin"} />;
+  const { next, tamat } = await searchParams;
+  return <LoginForm next={typeof next === "string" ? next : "/admin"} expired={tamat === "1"} />;
 }

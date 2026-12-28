@@ -64,6 +64,13 @@
       "when": 1798361235016,
       "tag": "0008_woozy_nitro",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798458069020,
+      "tag": "0009_tan_thundra",
+      "breakpoints": true
     }
   ]
 }

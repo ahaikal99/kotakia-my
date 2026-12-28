@@ -5,6 +5,7 @@ import { useActionState, useState } from "react";
 import { ArrowRight, Eye, EyeOff, LoaderCircle, Lock, Mail, Phone, User } from "lucide-react";
 import { customerLogin, register, type AuthState } from "@/lib/customer-auth-actions";
 import { PasswordChecklist } from "@/components/admin/password-input";
+import { ExpiredNotice } from "@/components/session-expired";
 
 const wrap = (err: boolean) =>
   `flex items-center gap-2.5 rounded-xl border bg-white px-3.5 text-muted transition focus-within:border-gold-400 focus-within:ring-4 focus-within:ring-gold-100 ${
@@ -80,11 +81,12 @@ function Alert({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function CustomerLoginForm({ next }: { next: string }) {
+export function CustomerLoginForm({ next, expired }: { next: string; expired?: boolean }) {
   const [state, action, pending] = useActionState<AuthState, FormData>(customerLogin, {});
   return (
     <form action={action} className="mt-8 space-y-5" noValidate>
       <input type="hidden" name="next" value={next} />
+      {expired && !state.error && <ExpiredNotice />}
       <Field id="email" label="Emel" icon={Mail} err={!!state.error}>
         <input id="email" name="email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} autoFocus required defaultValue={state.fields?.email} placeholder="nama@contoh.com" className={inputCls} />
       </Field>
@@ -102,10 +104,6 @@ export function CustomerLoginForm({ next }: { next: string }) {
         </div>
         <PasswordBox id="password" name="password" autoComplete="current-password" err={!!state.error} />
       </div>
-      <label className="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" name="remember" defaultChecked className="size-4 rounded accent-gold-600" />
-        Ingat saya selama 30 hari
-      </label>
       {state.error && <Alert>{state.error}</Alert>}
       <Submit pending={pending} idle="Log Masuk" busy="Sedang log masuk…" />
       <p className="text-center text-sm text-muted">

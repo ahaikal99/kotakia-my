@@ -3,14 +3,16 @@
 import { useActionState, useState } from "react";
 import { ArrowRight, Eye, EyeOff, Lock, LoaderCircle, User } from "lucide-react";
 import { login, type LoginState } from "@/lib/auth-actions";
+import { ExpiredNotice } from "@/components/session-expired";
 
-export function LoginForm({ next }: { next: string }) {
+export function LoginForm({ next, expired }: { next: string; expired?: boolean }) {
   const [state, action, pending] = useActionState<LoginState, FormData>(login, {});
   const [show, setShow] = useState(false);
 
   return (
     <form action={action} className="mt-8 space-y-5" noValidate>
       <input type="hidden" name="next" value={next} />
+      {expired && !state.error && <ExpiredNotice />}
 
       <div>
         <label htmlFor="username" className="mb-1.5 block text-sm font-medium text-ink">
@@ -58,11 +60,6 @@ export function LoginForm({ next }: { next: string }) {
           </button>
         </div>
       </div>
-
-      <label className="flex items-center gap-2 text-sm text-muted">
-        <input type="checkbox" name="remember" className="size-4 rounded accent-gold-600" />
-        Ingat saya selama 30 hari
-      </label>
 
       {state.error && (
         <p role="alert" className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
