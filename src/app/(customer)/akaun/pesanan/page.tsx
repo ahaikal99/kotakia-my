@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Receipt } from "lucide-react";
-import { Card, PageHeader } from "@/components/admin/card";
+import { Card } from "@/components/admin/card";
+import { PageHeader } from "@/components/customer/ui";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { OrderStatus } from "@/components/customer/order-status";

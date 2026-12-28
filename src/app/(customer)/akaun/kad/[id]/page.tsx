@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, MapPin, Pencil } from "lucide-react";
-import { Card, CardHeader, Pill, SummaryTile } from "@/components/admin/card";
+import { ArrowLeft, CalendarDays, Hourglass, MapPin, MessageCircleHeart, Pencil, UserX, Users } from "lucide-react";
+import { Card, CardHeader, Pill } from "@/components/admin/card";
+import { StatTile } from "@/components/customer/ui";
 import { PreviewFonts, TemplatePreview } from "@/components/landing/template-preview";
 import { CARD_STATE } from "@/components/customer/card-bits";
 import { RsvpTable, SharePanel, WishesManager } from "@/components/customer/card-manage";
@@ -52,10 +53,10 @@ export default async function MyCardPage({ params }: PageProps<"/akaun/kad/[id]"
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
-        <SummaryTile label="Tetamu hadir" value={String(card.pax)} note={`${card.attending} jawapan hadir`} />
-        <SummaryTile label="Tidak hadir" value={String(card.declined)} />
-        <SummaryTile label="Ucapan" value={String(card.wishCount)} />
-        <SummaryTile label="Menunggu semakan" value={String(card.pendingWishes)} note="Ucapan baharu" />
+        <StatTile icon={Users} tone="emerald" label="Tetamu hadir" value={String(card.pax)} note={`${card.attending} jawapan hadir`} />
+        <StatTile icon={UserX} tone="stone" label="Tidak hadir" value={String(card.declined)} />
+        <StatTile icon={MessageCircleHeart} label="Ucapan" value={String(card.wishCount)} />
+        <StatTile icon={Hourglass} tone="rose" label="Menunggu semakan" value={String(card.pendingWishes)} note="Ucapan baharu" />
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[1fr_1.15fr]">

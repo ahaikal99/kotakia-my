@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { PageHeader } from "@/components/admin/card";
+import { PageHeader } from "@/components/customer/ui";
 import { PreviewFonts } from "@/components/landing/template-preview";
 import { CardTile, EmptyCards } from "@/components/customer/card-bits";
 import Link from "next/link";

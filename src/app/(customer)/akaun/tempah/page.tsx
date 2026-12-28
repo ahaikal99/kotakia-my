@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Crown } from "lucide-react";
-import { PageHeader } from "@/components/admin/card";
+import { PageHeader } from "@/components/customer/ui";
 import { PreviewFonts, TemplatePreview } from "@/components/landing/template-preview";
 import { Steps } from "@/components/customer/steps";
 import { listBookableTemplates, SAMPLE_VALUES } from "@/lib/booking";

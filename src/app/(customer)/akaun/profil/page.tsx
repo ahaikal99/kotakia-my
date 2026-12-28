@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { LogOut } from "lucide-react";
-import { Card, PageHeader } from "@/components/admin/card";
+import { Card } from "@/components/admin/card";
+import { PageHeader } from "@/components/customer/ui";
 import { PasswordForm, ProfileForm } from "@/components/customer/profile-forms";
 import { customerLogout } from "@/lib/customer-auth-actions";
 import { getMyProfile } from "@/lib/customer";

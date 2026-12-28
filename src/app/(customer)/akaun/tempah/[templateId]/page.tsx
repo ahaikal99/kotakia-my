@@ -28,7 +28,7 @@ export default async function BookTemplatePage({ params }: PageProps<"/akaun/tem
         <ArrowLeft className="size-4" /> Tukar template
       </Link>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,20rem)_1fr]">
-        <div className="lg:sticky lg:top-24 lg:self-start">
+        <div className="lg:sticky lg:top-10 lg:self-start">
           <div className="relative mx-auto aspect-[9/16] w-56 overflow-clip rounded-3xl bg-gold-50 shadow-2xl ring-1 shadow-gold-900/15 ring-line lg:w-full">
             <TemplatePreview preview={t.preview} thumb={t.thumb} fonts={fonts} sample={SAMPLE_VALUES} alt={`Template ${t.name}`} className="size-full" eager />
           </div>

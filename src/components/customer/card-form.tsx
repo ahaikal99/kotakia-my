@@ -263,7 +263,7 @@ export function CardForm({
           {error}
         </p>
       )}
-      <div className="sticky bottom-20 z-10 flex items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-4">
+      <div className="sticky bottom-32 z-10 flex items-center justify-end gap-3 rounded-2xl border border-line bg-white/95 p-3 shadow-lg backdrop-blur lg:bottom-4">
         {saved && (
           <span className="mr-auto flex items-center gap-1.5 pl-2 text-sm text-emerald-700">
             <CheckCircle2 className="size-4" /> Disimpan

@@ -1,6 +1,8 @@
+import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2, MessageCircleHeart, Users, XCircle } from "lucide-react";
-import { Card, CardHeader, Pill, SummaryTile } from "@/components/admin/card";
+import { ArrowRight, CheckCircle2, Mail, MessageCircleHeart, Plus, Users, XCircle } from "lucide-react";
+import { Card, CardHeader, Pill } from "@/components/admin/card";
+import { StatTile } from "@/components/customer/ui";
 import { PreviewFonts } from "@/components/landing/template-preview";
 import { CardTile, EmptyCards } from "@/components/customer/card-bits";
 import { CreditCard } from "lucide-react";
@@ -27,11 +29,33 @@ export default async function AccountHome({ searchParams }: PageProps<"/akaun">)
         </p>
       )}
 
-      <div>
-        <p className="text-xs font-semibold tracking-[0.25em] text-gold-600 uppercase">Akaun saya</p>
-        <h1 className="mt-1 font-serif text-4xl font-semibold sm:text-5xl">Assalamualaikum, {first}</h1>
-        <p className="mt-1 text-sm text-muted">Ini ringkasan kad jemputan dan tetamu anda.</p>
-      </div>
+      <section className="pattern-diamond relative overflow-clip rounded-[2rem] bg-ink p-6 text-white shadow-xl shadow-ink/10 sm:p-8 lg:p-10">
+        <Image src="/kotakia-logo.png" alt="" width={320} height={320} className="pointer-events-none absolute -top-20 -right-20 opacity-10" />
+        <div aria-hidden className="absolute -bottom-32 -left-16 size-80 rounded-full bg-gold-400/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.25em] text-gold-300 uppercase">
+              <span aria-hidden className="h-px w-6 bg-gold-300/70" />
+              Akaun saya
+            </p>
+            <h1 className="mt-3 font-serif text-4xl leading-tight font-semibold sm:text-5xl">Assalamualaikum, {first}</h1>
+            <p className="mt-2 text-sm text-white/65">Ini ringkasan kad jemputan dan tetamu anda.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/akaun/tempah"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-br from-gold-300 to-gold-400 px-4 py-2.5 text-sm font-semibold text-ink transition hover:from-gold-200 hover:to-gold-300"
+            >
+              <Plus className="size-4" strokeWidth={2.5} /> Tempah kad baharu
+            </Link>
+            {cards.length > 0 && (
+              <Link href="/akaun/kad" className="inline-flex items-center gap-2 rounded-xl bg-white/10 px-4 py-2.5 text-sm font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/15">
+                <Mail className="size-4" /> Kad saya
+              </Link>
+            )}
+          </div>
+        </div>
+      </section>
 
       {unpaid.map((o) => (
         <Link
@@ -50,9 +74,9 @@ export default async function AccountHome({ searchParams }: PageProps<"/akaun">)
       ))}
 
       <div className="grid grid-cols-3 gap-2 sm:gap-4">
-        <SummaryTile label="Kad aktif" value={String(live)} note={`${cards.length} kad keseluruhan`} />
-        <SummaryTile label="Tetamu hadir" value={pax.toLocaleString("ms-MY")} note="Jumlah orang dari RSVP" />
-        <SummaryTile label="Ucapan menunggu" value={String(pending)} note={pending ? "Perlu disemak sebelum dipaparkan" : "Semua sudah disemak"} />
+        <StatTile icon={Mail} label="Kad aktif" value={String(live)} note={`${cards.length} kad keseluruhan`} />
+        <StatTile icon={Users} tone="emerald" label="Tetamu hadir" value={pax.toLocaleString("ms-MY")} note="Jumlah orang dari RSVP" />
+        <StatTile icon={MessageCircleHeart} tone="rose" label="Ucapan menunggu" value={String(pending)} note={pending ? "Perlu disemak sebelum dipaparkan" : "Semua sudah disemak"} />
       </div>
 
       {cards.length === 0 ? (
