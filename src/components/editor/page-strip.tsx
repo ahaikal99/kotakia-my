@@ -21,7 +21,13 @@ type Props = {
   onDelete: (id: string) => void;
   onRename: (id: string) => void;
   onMove: (id: string, dir: -1 | 1) => void;
+  /** Seret: alih halaman tambahan ke kedudukan `to` (indeks antara halaman tambahan) */
+  onReorder: (id: string, to: number) => void;
 };
+
+// Seretan bermula selepas 5px supaya klik biasa masih memilih halaman
+type Drag = { id: string; from: number; pointerId: number; startX: number; rects: DOMRect[]; active: boolean };
+const GAP = 12; // gap-3
 
 // Menu terapung di luar jalur halaman (jalur menggunakan overflow-x, yang memotong menu biasa).
 // Dipaparkan melalui portal dengan kedudukan fixed, di atas butang yang membukanya.
@@ -71,6 +77,49 @@ export function PageStrip(p: Props) {
   const extra = p.pages.filter((x) => x.kind === "page");
   const hasCover = p.pages.some((x) => x.kind === "cover");
   const full = extra.length >= MAX_PAGES;
+  const itemRefs = useRef(new Map<string, HTMLDivElement>());
+  const dragRef = useRef<Drag | null>(null);
+  const suppressClick = useRef(false);
+  const [drag, setDrag] = useState<{ id: string; from: number; to: number; dx: number; shift: number } | null>(null);
+
+  const startDrag = (e: React.PointerEvent<HTMLButtonElement>, pg: PageMeta, from: number) => {
+    if (pg.kind !== "page" || e.button !== 0 || p.busy) return;
+    const rects = extra.map((x) => itemRefs.current.get(x.id)!.getBoundingClientRect());
+    dragRef.current = { id: pg.id, from, pointerId: e.pointerId, startX: e.clientX, rects, active: false };
+    e.currentTarget.setPointerCapture(e.pointerId); // gerakan laju keluar dari kotak tetap dikesan
+  };
+  const moveDrag = (e: React.PointerEvent<HTMLButtonElement>) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    const dx = e.clientX - d.startX;
+    if (!d.active) {
+      if (Math.abs(dx) < 5) return;
+      d.active = true;
+      setMenu(null);
+    }
+    // Kedudukan baharu = bilangan halaman lain yang titik tengahnya di kiri titik tengah halaman diseret
+    const r = d.rects[d.from];
+    const center = r.left + r.width / 2 + dx;
+    const to = d.rects.filter((x, j) => j !== d.from && x.left + x.width / 2 < center).length;
+    setDrag({ id: d.id, from: d.from, to, dx, shift: r.width + GAP });
+  };
+  const endDrag = (e: React.PointerEvent<HTMLButtonElement>, cancel = false) => {
+    const d = dragRef.current;
+    if (!d || d.pointerId !== e.pointerId) return;
+    dragRef.current = null;
+    if (!d.active) return;
+    suppressClick.current = true;
+    if (!cancel && drag && drag.to !== drag.from) p.onReorder(d.id, drag.to);
+    setDrag(null);
+  };
+  // Anjakan setiap halaman tambahan semasa seretan
+  const offset = (k: number) => {
+    if (!drag || k < 0) return 0;
+    if (k === drag.from) return drag.dx;
+    if (drag.from < drag.to && k > drag.from && k <= drag.to) return -drag.shift;
+    if (drag.from > drag.to && k >= drag.to && k < drag.from) return drag.shift;
+    return 0;
+  };
   const w = 58;
   const h = Math.round(w / p.aspect);
 
@@ -94,11 +143,31 @@ export function PageStrip(p: Props) {
       {p.pages.map((pg, i) => {
         const active = pg.id === p.current;
         const pageIdx = extra.indexOf(pg);
+        const dragging = drag?.id === pg.id;
         return (
-          <div key={pg.id} className="group relative flex shrink-0 flex-col items-center gap-1">
+          <div
+            key={pg.id}
+            ref={(el) => {
+              if (el) itemRefs.current.set(pg.id, el);
+              else itemRefs.current.delete(pg.id);
+            }}
+            className={`group relative flex shrink-0 flex-col items-center gap-1 ${dragging ? "z-10" : drag ? "transition-transform duration-200" : ""}`}
+            style={drag && pageIdx >= 0 ? { transform: `translateX(${offset(pageIdx)}px)${dragging ? " scale(1.06)" : ""}` } : undefined}
+          >
             <button
               type="button"
-              onClick={() => p.onSelect(pg.id)}
+              onPointerDown={(e) => startDrag(e, pg, pageIdx)}
+              onPointerMove={moveDrag}
+              onPointerUp={(e) => endDrag(e)}
+              onPointerCancel={(e) => endDrag(e, true)}
+              onDragStart={(e) => e.preventDefault()} // elak seretan gambar asli pelayar (membatalkan seretan kita)
+              onClick={() => {
+                if (suppressClick.current) {
+                  suppressClick.current = false;
+                  return;
+                }
+                p.onSelect(pg.id);
+              }}
               onContextMenu={(e) => {
                 if (pg.kind === "main") return;
                 e.preventDefault();
@@ -108,11 +177,14 @@ export function PageStrip(p: Props) {
               disabled={p.busy}
               aria-current={active ? "page" : undefined}
               aria-label={`Halaman ${pg.name}`}
-              className={`overflow-hidden rounded-lg bg-cream ring-offset-2 transition ${active ? "ring-2 ring-gold-500" : "ring-1 ring-line hover:ring-gold-300"}`}
+              title={pg.kind === "page" ? "Seret untuk susun halaman" : undefined}
+              className={`select-none overflow-hidden rounded-lg bg-cream ring-offset-2 transition ${active ? "ring-2 ring-gold-500" : "ring-1 ring-line hover:ring-gold-300"} ${
+                pg.kind === "page" ? (dragging ? "cursor-grabbing shadow-lg" : "cursor-grab") : ""
+              }`}
               style={{ width: w, height: h }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {p.thumbs[pg.id] && <img src={p.thumbs[pg.id]} alt="" className="size-full object-cover" />}
+              {p.thumbs[pg.id] && <img src={p.thumbs[pg.id]} alt="" draggable={false} className="pointer-events-none size-full object-cover" />}
             </button>
             <span className={`max-w-20 truncate text-[11px] ${active ? "font-semibold text-ink" : "text-muted"}`}>
               {pg.kind === "cover" ? "Sampul" : pg.kind === "main" ? "1 · Utama" : `${i + (hasCover ? 0 : 1)} · ${pg.name}`}

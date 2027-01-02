@@ -111,6 +111,7 @@ export function Editor({
   songs: EditorSong[];
 }) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null); // kotak kad di ruang kerja
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<Canvas | null>(null);
   const history = useRef<{ stack: string[]; index: number; busy: boolean }>({ stack: [], index: -1, busy: false });
@@ -532,6 +533,19 @@ export function Editor({
     setDirty(true);
   }, []);
 
+  // Seret di jalur halaman: Sampul & Utama kekal di depan, hanya halaman tambahan bertukar susunan
+  const reorderPage = useCallback((id: string, to: number) => {
+    setPages((ps) => {
+      const extra = ps.filter((p) => p.kind === "page");
+      const from = extra.findIndex((p) => p.id === id);
+      if (from < 0 || to === from || to < 0 || to >= extra.length) return ps;
+      const [pg] = extra.splice(from, 1);
+      extra.splice(to, 0, pg);
+      return [...ps.filter((p) => p.kind !== "page"), ...extra];
+    });
+    setDirty(true);
+  }, []);
+
   // Kumpul design penuh (semua halaman) dari kanvas semasa + ref
   const collectDesign = useCallback((): StoredDesign => {
     const c = canvasRef.current!;
@@ -847,8 +861,8 @@ export function Editor({
           ref={stageRef}
           className="relative min-w-0 flex-1 overflow-auto"
           onMouseDown={(e) => {
-            // Klik di luar kanvas = nyahpilih
-            if (e.target === e.currentTarget && canvas) {
+            // Klik di luar kad (kawasan kelabu) = nyahpilih
+            if (canvas && !boxRef.current?.contains(e.target as Node)) {
               canvas.discardActiveObject();
               canvas.requestRenderAll();
             }
@@ -856,7 +870,7 @@ export function Editor({
           }}
         >
           <div className="flex min-h-full min-w-full items-center justify-center p-12" style={{ width: "max-content" }}>
-            <div className="relative shadow-[0_10px_40px_rgba(28,25,20,0.18)]" style={{ width: size.width * scale, height: size.height * scale }}>
+            <div ref={boxRef} className="relative shadow-[0_10px_40px_rgba(28,25,20,0.18)]" style={{ width: size.width * scale, height: size.height * scale }}>
               <div ref={hostRef} />
               {guides.v && <span className="pointer-events-none absolute inset-y-0 left-1/2 w-px bg-pink-500" />}
               {guides.h && <span className="pointer-events-none absolute inset-x-0 top-1/2 h-px bg-pink-500" />}
@@ -887,6 +901,7 @@ export function Editor({
             onDelete={deletePage}
             onRename={renamePage}
             onMove={movePage}
+            onReorder={reorderPage}
           />
         )}
         </div>
