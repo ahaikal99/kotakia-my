@@ -51,8 +51,17 @@ function TapToOpen({ onOpen }: { onOpen: () => void }) {
   );
 }
 
-// Latar kabur dari design kad. `side` untuk panel separuh (pintu / tirai) supaya gambar bersambung.
-function Backdrop({ img, side }: { img: string | null; side?: "l" | "r" }) {
+type Side = "l" | "r" | "t" | "b";
+// Separuh kiri/kanan/atas/bawah: isi 200% panel & lekat pada sisinya supaya gambar bersambung
+const HALF: Record<Side, string> = {
+  l: "inset-y-0 left-0 w-[200%]",
+  r: "inset-y-0 right-0 w-[200%]",
+  t: "inset-x-0 top-0 h-[200%]",
+  b: "inset-x-0 bottom-0 h-[200%]",
+};
+
+// Latar kabur dari design kad. `side` untuk panel separuh (pintu / tirai / belah) supaya gambar bersambung.
+function Backdrop({ img, side }: { img: string | null; side?: Side }) {
   if (!img) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
@@ -60,12 +69,23 @@ function Backdrop({ img, side }: { img: string | null; side?: "l" | "r" }) {
       src={img}
       alt=""
       aria-hidden
-      className={`card-fade-in pointer-events-none absolute inset-y-0 max-w-none scale-110 object-cover opacity-35 blur-md ${
-        side === "l" ? "left-0 w-[200%]" : side === "r" ? "right-0 w-[200%]" : "inset-x-0 w-full"
-      } h-full`}
+      className={`card-fade-in pointer-events-none absolute max-w-none scale-110 object-cover opacity-35 blur-md ${
+        side ? `${HALF[side]} ${side === "l" || side === "r" ? "h-full" : "w-full"}` : "inset-0 size-full"
+      }`}
     />
   );
 }
+
+// Animasi satu panel: peralihan CSS (kelas .co-s-* dalam globals.css = keadaan akhir)
+const SINGLE: Partial<Record<OpeningId, { ease: string; fadeFrom?: number }>> = {
+  slide: { ease: "ease" },
+  fade: { ease: "ease" },
+  zoom: { ease: "cubic-bezier(.4,0,.2,1)", fadeFrom: 0.35 },
+  flip: { ease: "cubic-bezier(.5,0,.5,1)", fadeFrom: 0.6 },
+  book: { ease: "cubic-bezier(.6,.05,.3,1)", fadeFrom: 0.65 },
+  iris: { ease: "cubic-bezier(.6,0,.4,1)" },
+  blur: { ease: "ease-out", fadeFrom: 0.3 },
+};
 
 function Content({ title, date, guest, onOpen, seal }: Pick<Props, "title" | "date" | "guest" | "onOpen"> & { seal?: boolean }) {
   return (
@@ -103,14 +123,16 @@ export function Cover(p: Props) {
     "aria-hidden": opened,
   };
 
-  if (opening === "slide" || opening === "fade") {
+  const single = SINGLE[opening];
+  if (single) {
+    // Pusing (flip / buku): pudar hanya di hujung supaya gerakan 3D kelihatan
+    const f = single.fadeFrom ?? 0;
+    const props = ["transform", "filter", "clip-path"].map((x) => `${x} ${ms}ms ${single.ease}`);
     return (
       <div
         {...shell}
-        style={{ transition: `transform ${ms}ms ease, opacity ${ms}ms ease, visibility 0s linear ${opened ? ms : 0}ms` }}
-        className={`card-cover isolate flex flex-col items-center justify-center ${shell.className} ${
-          opened ? (opening === "slide" ? "-translate-y-full opacity-0" : "scale-110 opacity-0") : ""
-        }`}
+        style={{ transition: [...props, `opacity ${Math.round(ms * (1 - f))}ms ease ${Math.round(ms * f)}ms`, `visibility 0s linear ${opened ? ms : 0}ms`].join(", ") }}
+        className={`card-cover co-s co-s-${opening} isolate flex flex-col items-center justify-center ${shell.className}`}
       >
         {designed ? (
           <>
@@ -128,22 +150,23 @@ export function Cover(p: Props) {
     );
   }
 
-  if (opening === "doors" || opening === "curtain") {
+  if (opening === "doors" || opening === "curtain" || opening === "split") {
     const door = opening === "doors";
-    const panel = (side: "l" | "r") => (
-      <div
-        className={`card-cover absolute inset-y-0 w-1/2 overflow-clip ${side === "l" ? "left-0" : "right-0"} ${
-          door ? `co-door co-door-${side} ${side === "l" ? "origin-left" : "origin-right"}` : `co-curtain co-curtain-${side}`
-        }`}
-      >
+    const sides: [Side, Side] = opening === "split" ? ["t", "b"] : ["l", "r"];
+    const pos: Record<Side, string> = { l: "inset-y-0 left-0 w-1/2", r: "inset-y-0 right-0 w-1/2", t: "inset-x-0 top-0 h-1/2", b: "inset-x-0 bottom-0 h-1/2" };
+    const edge: Record<Side, string> = { l: "inset-y-0 right-0 w-px", r: "inset-y-0 left-0 w-px", t: "inset-x-0 bottom-0 h-px", b: "inset-x-0 top-0 h-px" };
+    const anim = (side: Side) =>
+      door ? `co-door co-door-${side} ${side === "l" ? "origin-left" : "origin-right"}` : opening === "split" ? `co-split co-split-${side}` : `co-curtain co-curtain-${side}`;
+    const panel = (side: Side) => (
+      <div key={side} className={`card-cover absolute overflow-clip ${pos[side]} ${anim(side)}`}>
         {designed ? (
-          <div className={`absolute inset-y-0 w-[200%] ${side === "l" ? "left-0" : "right-0"}`}>
+          <div className={`absolute ${HALF[side]}`}>
             <CoverStage designed={designed} />
           </div>
         ) : (
           <Backdrop img={img} side={side} />
         )}
-        {designed ? null : door ? (
+        {designed || opening === "split" ? null : door ? (
           <>
             {/* Bingkai & pemegang pintu */}
             <div className={`absolute inset-4 rounded-t-[999px] border-2 opacity-40 ${side === "l" ? "right-2" : "left-2"}`} style={{ borderColor: "var(--card-accent)" }} />
@@ -158,13 +181,12 @@ export function Cover(p: Props) {
             }}
           />
         )}
-        <div className={`absolute inset-y-0 w-px opacity-30 ${side === "l" ? "right-0" : "left-0"}`} style={{ background: "var(--card-ink)" }} />
+        <div className={`absolute opacity-30 ${edge[side]}`} style={{ background: "var(--card-ink)" }} />
       </div>
     );
     return (
       <div {...shell} style={{ ...shell.style, color: "var(--card-ink)" }} className={`isolate flex items-center justify-center ${shell.className}`}>
-        {panel("l")}
-        {panel("r")}
+        {sides.map(panel)}
         {designed ? <TapToOpen onOpen={p.onOpen} /> : <Content {...p} />}
         {note}
       </div>

@@ -8,6 +8,7 @@ import { z } from "zod";
 import { db } from "@/db";
 import { cards, templates } from "@/db/schema";
 import { relativizeSrcs } from "./file-src";
+import { OPENING_IDS } from "./card-animation";
 
 // Setiap action menyemak sesi pentadbir (requireAdmin) kerana action boleh dipanggil terus.
 // Server action boleh dipanggil terus melalui POST, bukan hanya dari UI.
@@ -24,7 +25,7 @@ const saveSchema = z.object({
     height: z.number().int().positive(),
     sizeId: z.string(),
     canvas: z.record(z.string(), z.unknown()),
-    opening: z.enum(["slide", "doors", "curtain", "envelope", "fade"]).optional(),
+    opening: z.enum(OPENING_IDS).optional(),
     pages: z
       .array(z.object({ id: z.string().regex(/^[a-z0-9-]{1,40}$/), name: z.string().trim().min(1).max(40), canvas: z.record(z.string(), z.unknown()) }))
       .max(10, "Maksimum 10 halaman tambahan")
